@@ -90,9 +90,13 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 .leaflet-tooltip.eta::before{display:none}
 .leaflet-tooltip.parkname{background:var(--park);color:#fff;border:0;font:600 12px Inter,sans-serif;border-radius:6px}
 .leaflet-tooltip.parkname::before{border-top-color:var(--park)}
-#edit{display:none;width:100%;height:40px;border-radius:12px;background:var(--panel);color:var(--mute);font-weight:600;font-size:14px;margin-bottom:8px}
-#sheet.compact .ctl,#sheet.compact .hint{display:none}
+#edit{display:none;flex:1;height:48px;border-radius:14px;background:var(--panel);font-weight:600;font-size:15px}
+.bar{display:flex;gap:8px}
+#sheet.compact .ctl,#sheet.compact .hint,#sheet.compact #status{display:none}
 #sheet.compact #edit{display:block}
+#sheet.compact #go{flex:1.4;height:48px;font-size:20px}
+#sheet.compact #opts{flex-direction:row;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;padding-bottom:2px}
+#sheet.compact .opt{flex:none;width:80%;scroll-snap-align:start}
 .hint{font-size:12px;color:var(--mute);margin-top:8px;text-align:center}
 </style>
 </head>
@@ -108,7 +112,6 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 
 <section id="sheet">
   <div class="grab" id="grab"></div>
-  <button id="edit" type="button">Change distance or place</button>
   <div class="ctl">
   <div class="row">
     <div class="seg" role="group" aria-label="Route type">
@@ -131,7 +134,7 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
   <div class="label" id="destLabel">Run to:</div>
   <div id="dests" role="group" aria-label="Destination"></div>
   </div>
-  <button id="go">Generate routes</button>
+  <div class="bar"><button id="edit" type="button">Change run</button><button id="go">Generate routes</button></div>
   <div id="status" aria-live="polite">Finding your location…</div>
   <div id="opts"></div>
   <div id="acts">
@@ -677,7 +680,7 @@ function addArrows(line) {
     }
   }
 }
-function pick(i) { sel = i; drawRoutes(false); }
+function pick(i) { sel = i; drawRoutes(false); document.querySelector(`.opt[data-i="${i}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' }); }
 function compact(on) { $('sheet').classList.toggle('compact', on); }
 $('edit').onclick = () => compact(false);
 $('grab').onclick = () => routes.length && compact(!$('sheet').classList.contains('compact'));
