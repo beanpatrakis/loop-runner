@@ -440,13 +440,13 @@ async function generate() {
     setStatus('Could not make routes here. Check your connection, or try a different start or distance.', true); return;
   }
   const gen = ++genId;
-  const show = (idx) => {
+  const show = (idx, fit = true) => {
     if (idx) for (const r of results) if (r.busy == null) Object.assign(r, streetCheck(r.line, idx));
     results.sort((a, b) => finalScore(a) - finalScore(b));
     const good = results.filter(r => r.err < 0.1);
     routes = (good.length ? good : results).slice(0, 3);
     sel = 0;
-    drawRoutes(true);
+    drawRoutes(fit);
     store.set('last', { start, routes: routes.map(r => ({ dist: r.dist, uniq: r.uniq, line: r.line, kind: r.kind, busy: r.busy, busyRef: r.busyRef, lights: r.lights, lightPts: r.lightPts })) });
   };
   $('go').disabled = false; $('go').textContent = 'New routes';
@@ -461,7 +461,7 @@ async function generate() {
   const idx = await Promise.race([roadsP, new Promise(r => setTimeout(() => r(null), 90000))]);
   if (gen !== genId) return; // a newer search started
   if (idx) {
-    show(idx);
+    show(idx, false);
     setStatus(`${routes.length} routes ready, picked from ${results.length} for quiet streets and few stoplights. Tap one to choose.`);
   } else {
     setStatus(`${routes.length} routes ready. The free stoplight data server is busy right now, so stoplights aren't counted this time. Busy highways are still avoided.`);
