@@ -292,7 +292,7 @@ async function overpass(q) {
   const ask = async (u) => {
     for (let attempt = 0; attempt < 3; attempt++) {
       const r = await fetch(u, { method: 'POST', body: 'data=' + encodeURIComponent(q), signal: ctl.signal });
-      if (r.status === 429 || r.status === 504) { await new Promise(w => setTimeout(w, 6000)); continue; } // busy: wait and retry
+      if ([429, 502, 503, 504].includes(r.status)) { await new Promise(w => setTimeout(w, 6000)); continue; } // busy: wait and retry
       if (!r.ok) throw new Error('HTTP ' + r.status);
       return r.json(); // a server that sends an error page fails here and is ignored
     }
@@ -370,15 +370,19 @@ async function routeVia(pts) {
   const coords = pts.map(p => p[1].toFixed(6) + ',' + p[0].toFixed(6)).join(';');
   let res;
   for (let attempt = 0; attempt < 4; attempt++) {
-    res = await fetch(ROUTER + coords + '?overview=full&geometries=geojson&continue_straight=false');
+    res = await fetch(ROUTER + coords + '?overview=full&geometries=geojson&continue_straight=false&steps=true');
     if (res.status !== 429) break;
     await new Promise(r => setTimeout(r, 1200 * (attempt + 1))); // server says slow down
   }
   if (!res.ok) throw new Error('Routing server said ' + res.status);
   const j = await res.json();
   if (j.code !== 'Ok' || !j.routes?.length) throw new Error('No route found here');
-  const line = j.routes[0].geometry.coordinates.map(c => [c[1], c[0]]);
-  return { dist: j.routes[0].distance, line, uniq: uniqueShare(line) };
+  const rt = j.routes[0];
+  const line = rt.geometry.coordinates.map(c => [c[1], c[0]]);
+  // quick busy-road guess that needs no extra server: numbered highways (US 40, CO 2…) along the way
+  let numbered = 0;
+  for (const leg of rt.legs) for (const st of leg.steps) if (st.ref && /\d/.test(st.ref)) numbered += st.distance;
+  return { dist: rt.distance, line, uniq: uniqueShare(line), busyRef: rt.distance ? numbered / rt.distance : 0 };
 }
 // Loop: points on a circle that passes through the start. Out & back: one turnaround point.
 // Either way the size is adjusted until the distance fits.
@@ -408,6 +412,7 @@ async function makeRoute(s, goal, bearing, clockwise, nPts, kind) {
 function finalScore(r) {
   let s = r.base;
   if (r.busy != null) s += r.busy * 1.5 + Math.max(0, r.lights - 3) * 0.08;
+  else if (r.busyRef != null) s += r.busyRef * 1.5;
   return s;
 }
 
@@ -442,7 +447,7 @@ async function generate() {
     routes = (good.length ? good : results).slice(0, 3);
     sel = 0;
     drawRoutes(true);
-    store.set('last', { start, routes: routes.map(r => ({ dist: r.dist, uniq: r.uniq, line: r.line, kind: r.kind, busy: r.busy, lights: r.lights, lightPts: r.lightPts })) });
+    store.set('last', { start, routes: routes.map(r => ({ dist: r.dist, uniq: r.uniq, line: r.line, kind: r.kind, busy: r.busy, busyRef: r.busyRef, lights: r.lights, lightPts: r.lightPts })) });
   };
   $('go').disabled = false; $('go').textContent = 'New routes';
   if (roads && roadsP && inside(roads.bbox, wantedBox(goal))) {
@@ -451,7 +456,7 @@ async function generate() {
     return;
   }
   show(null);
-  if (!roadsP) { setStatus(`${routes.length} routes ready. Couldn't load stoplight data, so these aren't checked for busy streets yet.`); return; }
+  if (!roadsP) { setStatus(`${routes.length} routes ready. Couldn't load stoplight data, so stoplights aren't counted. Busy highways are still avoided.`); return; }
   setStatus(`${routes.length} routes ready. Still checking stoplights and busy streets, the list may reshuffle…`);
   const idx = await Promise.race([roadsP, new Promise(r => setTimeout(() => r(null), 90000))]);
   if (gen !== genId) return; // a newer search started
@@ -459,7 +464,7 @@ async function generate() {
     show(idx);
     setStatus(`${routes.length} routes ready, picked from ${results.length} for quiet streets and few stoplights. Tap one to choose.`);
   } else {
-    setStatus(`${routes.length} routes ready. The free stoplight data server is busy right now, so these aren't checked for busy streets.`);
+    setStatus(`${routes.length} routes ready. The free stoplight data server is busy right now, so stoplights aren't counted this time. Busy highways are still avoided.`);
   }
 }
 $('go').onclick = generate;
@@ -498,7 +503,8 @@ function pick(i) { sel = i; drawRoutes(false); }
 function detail(r) {
   const bits = [];
   if (r.lights != null) bits.push(r.lights + (r.lights === 1 ? ' light' : ' lights'));
-  if (r.busy != null) bits.push(Math.round(r.busy * 100) + '% busy rd');
+  const busy = r.busy ?? r.busyRef;
+  if (busy != null) bits.push(Math.round(busy * 100) + '% busy rd');
   bits.push(r.kind === 'oab' ? 'out & back' : Math.round(r.uniq * 100) + '% loop');
   return bits.join(' · ');
 }
