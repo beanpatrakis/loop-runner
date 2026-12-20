@@ -21,6 +21,7 @@ html,body{height:100%;margin:0}
 body{background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent;font-variant-numeric:tabular-nums}
 #map{position:fixed;inset:0;background:#eef0f2}
 .leaflet-control-attribution{font-size:11px}
+.leaflet-tile-pane{filter:saturate(.45) contrast(.92) brightness(1.05)}
 button{font:inherit;color:inherit;border:0;cursor:pointer}
 button:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 .top{position:fixed;top:0;left:0;right:0;padding:calc(env(safe-area-inset-top) + 8px) 12px 8px;display:flex;gap:8px;align-items:center;z-index:500;background:#fff;box-shadow:0 1px 0 var(--line),0 2px 8px #0000000d}
@@ -187,9 +188,9 @@ let routes = [], sel = 0, follow = true, genId = 0;
 // ---------- map ----------
 const lastView = store.get('lastView');
 const map = L.map('map', { zoomControl: false }).setView(lastView || [39.5, -98.35], lastView ? 14 : 4);
-L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-  maxZoom: 20, subdomains: 'abcd',
-  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a> · routes <a href="https://routing.openstreetmap.de/about.html">FOSSGIS</a>'
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  maxZoom: 19,
+  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · routes <a href="https://routing.openstreetmap.de/about.html">FOSSGIS</a>'
 }).addTo(map);
 const meMarker = L.marker([0, 0], { icon: L.divIcon({ className: '', html: '<div class="me"></div>', iconSize: [18, 18] }), interactive: false, zIndexOffset: 1000 });
 const startMarker = L.marker([0, 0], { icon: L.divIcon({ className: '', html: '<div class="startpin"></div>', iconSize: [22, 22] }), interactive: false, zIndexOffset: 900 });
