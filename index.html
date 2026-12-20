@@ -189,7 +189,7 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
   <div id="help">
     <p>Getting it onto your watch:</p>
     <ol>
-      <li><b>Phone:</b> tap Send to Garmin and pick <b>Connect</b> in the share menu. If it isn't listed, tap Download GPX, open the file from your Files app, and choose Garmin Connect.</li>
+      <li><b>Phone:</b> tap Send to Garmin and pick <b>Connect</b> in the share menu. If it isn't listed, tap GPX file, open the file from your Files app, and choose Garmin Connect.</li>
       <li><b>Computer:</b> connect.garmin.com → Training &amp; Planning → Courses → Import, pick the .gpx file, and save it as a running course.</li>
       <li>Open the course in Garmin Connect and tap <b>Send to Device</b>. On the watch: Run → Navigation → Courses.</li>
     </ol>
@@ -963,13 +963,12 @@ const shared = readLink();
 const last = store.get('last');
 if (shared) {
   routes = [shared]; start = shared.line[0]; sel = 0; customStart = true;
-  drawRoutes(true);
   compact(true);
+  drawRoutes(true);
   setStatus('Route opened from your link.');
   $('go').textContent = 'New routes';
   store.set('last', { start, routes });
   history.replaceState(null, '', location.pathname); // clean address, route stays saved
-  $('help').classList.add('show');
 } else if (last?.routes?.length) {
   routes = last.routes.map(r => ({ kind: 'loop', ...r })); start = last.start; sel = 0;
   drawRoutes(true);
