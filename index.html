@@ -756,6 +756,7 @@ if (last?.routes?.length) {
   drawRoutes(true);
   setStatus('Showing your last routes. Tap New routes for fresh ones.');
   compact(true);
+  prefetch();
   $('go').textContent = 'New routes';
 }
 }
