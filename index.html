@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Loop Runner</title>
-<meta name="description" content="Free loop running route generator. Pick a distance and get fresh loop routes from wherever you are.">
+<meta name="description" content="Free running route generator. Pick a distance and get fresh loop or out-and-back routes on quieter streets from wherever you are.">
 <meta name="theme-color" content="#11171c">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -15,7 +15,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <style>
-:root{--bg:#11171c;--panel:#182129;--line:#2a3640;--ink:#f3f5f6;--mute:#9aa7b1;--acc:#ff5a1f;--b:#38b6ff;--c:#b388ff}
+:root{--bg:#11171c;--panel:#182129;--line:#2a3640;--ink:#f3f5f6;--mute:#9aa7b1;--acc:#ff5a1f;--b:#38b6ff}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%;margin:0}
 body{background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
@@ -29,20 +29,21 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--b);outline-offs
 .fab{pointer-events:auto;margin-left:auto;width:48px;height:48px;border-radius:50%;background:var(--bg);display:grid;place-items:center;box-shadow:0 2px 10px #0005}
 .fab svg{width:24px;height:24px}
 .fab.on{background:var(--b)}
-#sheet{position:fixed;left:0;right:0;bottom:0;z-index:600;background:var(--bg);border-radius:20px 20px 0 0;padding:10px 16px calc(env(safe-area-inset-bottom) + 14px);box-shadow:0 -4px 24px #0006;max-width:640px;margin:0 auto}
+#sheet{position:fixed;left:0;right:0;bottom:0;z-index:600;background:var(--bg);border-radius:20px 20px 0 0;padding:10px 16px calc(env(safe-area-inset-bottom) + 14px);box-shadow:0 -4px 24px #0006;max-width:640px;margin:0 auto;max-height:78vh;overflow-y:auto}
 .grab{width:40px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 10px}
-.row{display:flex;gap:8px;align-items:center}
-.dist{display:flex;align-items:center;gap:6px;flex:1}
-.step{width:44px;height:44px;border-radius:12px;background:var(--panel);font-size:24px;line-height:1}
-.val{flex:1;text-align:center}
-.val input{width:100%;max-width:140px;background:transparent;border:0;color:var(--ink);text-align:center;font:700 44px/1 "Barlow Condensed",sans-serif;padding:0}
-.val small{display:block;color:var(--mute);font-size:13px;margin-top:-2px}
-.unit{display:flex;background:var(--panel);border-radius:12px;padding:3px}
-.unit button{padding:0 12px;height:38px;border-radius:9px;background:transparent;color:var(--mute);font-weight:600}
-.unit button.on{background:var(--ink);color:var(--bg)}
-.presets{display:flex;gap:6px;margin:12px 0;overflow-x:auto;scrollbar-width:none}
-.presets button{flex:none;height:36px;padding:0 14px;border-radius:18px;background:var(--panel);font-weight:500;font-size:15px}
-.presets button.on{background:var(--ink);color:var(--bg)}
+.row{display:flex;gap:8px;align-items:center;justify-content:space-between}
+.seg{display:flex;background:var(--panel);border-radius:12px;padding:3px}
+.seg button{padding:0 12px;height:38px;border-radius:9px;background:transparent;color:var(--mute);font-weight:600;font-size:15px}
+.seg button.on{background:var(--ink);color:var(--bg)}
+.big{font:700 46px/1 "Barlow Condensed",sans-serif}
+.big small{font:500 15px Inter,sans-serif;color:var(--mute);margin-left:4px}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:44px;background:transparent;margin:2px 0 4px}
+input[type=range]::-webkit-slider-runnable-track{height:8px;border-radius:4px;background:linear-gradient(90deg,var(--acc) var(--p,30%),var(--line) var(--p,30%))}
+input[type=range]::-moz-range-track{height:8px;border-radius:4px;background:var(--line)}
+input[type=range]::-moz-range-progress{height:8px;border-radius:4px;background:var(--acc)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:30px;height:30px;border-radius:50%;background:#fff;border:4px solid var(--acc);margin-top:-11px}
+input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:#fff;border:4px solid var(--acc)}
+.ticks{display:flex;justify-content:space-between;color:var(--mute);font-size:12px;margin:-6px 4px 10px}
 #go{width:100%;height:54px;border-radius:14px;background:var(--acc);color:#fff;font:700 22px/1 "Barlow Condensed",sans-serif;letter-spacing:.5px}
 #go:disabled{opacity:.6}
 #status{color:var(--mute);font-size:14px;min-height:20px;margin:8px 2px 0}
@@ -53,19 +54,19 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--b);outline-offs
 .opt.on{border-color:var(--k)}
 .opt i{display:block;width:22px;height:4px;border-radius:2px;background:var(--k);margin-bottom:6px}
 .opt b{display:block;font:700 24px/1 "Barlow Condensed",sans-serif}
-.opt span{display:block;color:var(--mute);font-size:12px;margin-top:2px}
+.opt span{display:block;color:var(--mute);font-size:12px;margin-top:2px;line-height:1.3}
 #acts{display:none;gap:8px;margin-top:10px}
 #acts.show{display:flex}
 #acts button{flex:1;height:44px;border-radius:12px;background:var(--panel);font-weight:600;font-size:15px}
-#acts button.on{background:var(--b);color:#05131c}
-#run{display:none;position:fixed;top:calc(env(safe-area-inset-top) + 68px);left:12px;z-index:500;background:var(--bg);border-radius:12px;padding:8px 12px;box-shadow:0 2px 10px #0005}
-#run.show{display:block}
-#run b{font:700 30px/1 "Barlow Condensed",sans-serif}
-#run span{display:block;color:var(--mute);font-size:12px}
+#acts button#garmin{background:#007cc3;color:#fff}
+#help{display:none;background:var(--panel);border-radius:12px;padding:10px 12px;margin-top:10px;font-size:14px}
+#help.show{display:block}
+#help ol{margin:6px 0 0;padding-left:20px}
+#help p{margin:0;color:var(--mute)}
 .me{width:18px;height:18px;border-radius:50%;background:var(--b);border:3px solid #fff;box-shadow:0 0 0 6px #38b6ff44}
 .startpin{width:22px;height:22px;border-radius:50%;background:var(--acc);border:4px solid #fff;box-shadow:0 1px 6px #0007}
-.hint{font-size:12px;color:var(--mute);margin-top:6px;text-align:center}
-@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.light{width:12px;height:12px;border-radius:50%;background:#e53935;border:2px solid #fff;box-shadow:0 1px 3px #0006}
+.hint{font-size:12px;color:var(--mute);margin-top:8px;text-align:center}
 </style>
 </head>
 <body>
@@ -78,28 +79,35 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--b);outline-offs
   </button>
 </div>
 
-<div id="run" aria-live="polite"><b id="runLeft">0.0</b><span id="runSub">to go</span></div>
-
 <section id="sheet">
   <div class="grab"></div>
   <div class="row">
-    <div class="dist">
-      <button class="step" id="minus" aria-label="Shorter">−</button>
-      <label class="val"><input id="km" type="number" inputmode="decimal" min="0.5" max="50" step="0.5" value="5" aria-label="Distance"><small id="unitLabel">miles loop</small></label>
-      <button class="step" id="plus" aria-label="Longer">+</button>
+    <div class="seg" role="group" aria-label="Route type">
+      <button id="mLoop" class="on">Loop</button><button id="mOab">Out &amp; back</button>
     </div>
-    <div class="unit" role="group" aria-label="Units">
+    <div class="seg" role="group" aria-label="Units">
       <button id="uMi" class="on">mi</button><button id="uKm">km</button>
     </div>
   </div>
-  <div class="presets" id="presets"></div>
-  <button id="go">Generate loops</button>
+  <div class="row" style="margin-top:8px">
+    <label for="dist" class="big"><span id="dval">3</span><small id="unitLabel">miles</small></label>
+  </div>
+  <input id="dist" type="range" min="1" max="20" step="0.25" value="3" aria-label="Distance">
+  <div class="ticks"><span id="tMin">1</span><span id="tMid">10</span><span id="tMax">20</span></div>
+  <button id="go">Generate routes</button>
   <div id="status" aria-live="polite">Finding your location…</div>
   <div id="opts"></div>
   <div id="acts">
-    <button id="runBtn">Start run mode</button>
-    <button id="gpx">Save GPX</button>
-    <button id="open">Open in Maps</button>
+    <button id="garmin">Send to Garmin</button>
+    <button id="gpx">Download GPX</button>
+  </div>
+  <div id="help">
+    <p>Getting it onto your watch:</p>
+    <ol>
+      <li><b>Phone:</b> tap Send to Garmin and pick <b>Connect</b> in the share menu. If it isn't listed, tap Download GPX, open the file from your Files app, and choose Garmin Connect.</li>
+      <li><b>Computer:</b> connect.garmin.com → Training &amp; Planning → Courses → Import, pick the .gpx file, and save it as a running course.</li>
+      <li>Open the course in Garmin Connect and tap <b>Send to Device</b>. On the watch: Run → Navigation → Courses.</li>
+    </ol>
   </div>
   <div class="hint" id="hint">Tip: long-press the map to start somewhere else.</div>
 </section>
@@ -109,75 +117,79 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--b);outline-offs
 {
 // ---------- settings ----------
 const ROUTER = 'https://routing.openstreetmap.de/routed-foot/route/v1/foot/';
+const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
 const COLORS = ['#ff5a1f', '#38b6ff', '#b388ff'];
 const MI = 1609.344;
 const store = {
   get(k, d) { try { const v = localStorage.getItem('lr_' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v) { try { localStorage.setItem('lr_' + k, JSON.stringify(v)); } catch {} }
 };
-
-let unit = store.get('unit', 'mi');
-let me = null;          // live position [lat, lng]
-let start = null;       // route start [lat, lng]
-let customStart = false;
-let routes = [];
-let sel = 0;
-let follow = true;
-let runMode = false;
 const $ = id => document.getElementById(id);
 
+let unit = store.get('unit', 'mi');
+let mode = store.get('mode', 'loop');
+let me = null, start = null, customStart = false;
+let routes = [], sel = 0, follow = true;
+
 // ---------- map ----------
-const map = L.map('map', { zoomControl: false, attributionControl: true }).setView(store.get('lastView', [39.5, -98.35]), store.get('lastView') ? 14 : 4);
+const lastView = store.get('lastView');
+const map = L.map('map', { zoomControl: false }).setView(lastView || [39.5, -98.35], lastView ? 14 : 4);
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
   maxZoom: 19,
   attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · routes <a href="https://routing.openstreetmap.de/about.html">FOSSGIS</a>'
 }).addTo(map);
 const meMarker = L.marker([0, 0], { icon: L.divIcon({ className: '', html: '<div class="me"></div>', iconSize: [18, 18] }), interactive: false, zIndexOffset: 1000 });
-const startMarker = L.marker([0, 0], { icon: L.divIcon({ className: '', html: '<div class="startpin"></div>', iconSize: [22, 22] }), interactive: false });
+const startMarker = L.marker([0, 0], { icon: L.divIcon({ className: '', html: '<div class="startpin"></div>', iconSize: [22, 22] }), interactive: false, zIndexOffset: 900 });
 const routeLayer = L.layerGroup().addTo(map);
 map.on('dragstart', () => { follow = false; $('locate').classList.remove('on'); });
-
-// long-press / right-click to set a custom start
 map.on('contextmenu', e => {
   start = [e.latlng.lat, e.latlng.lng];
   customStart = true;
   startMarker.setLatLng(start).addTo(map);
-  setStatus('Start moved here. Tap Generate loops.');
+  setStatus('Start moved here. Tap Generate routes.');
   $('hint').textContent = 'Tap the location button to start from where you are again.';
+  prefetchRoads();
 });
 
-// ---------- units / distance ----------
-const presets = { mi: [1, 2, 3, 4, 5, 6, 8, 10, 13.1], km: [2, 3, 5, 8, 10, 12, 15, 21.1] };
+// ---------- controls ----------
+const ranges = { mi: [1, 20, 0.25], km: [1, 32, 0.5] };
+function target() { return parseFloat($('dist').value) * (unit === 'mi' ? MI : 1000); }
 function fmt(m, digits = 2) { return (m / (unit === 'mi' ? MI : 1000)).toFixed(digits); }
-function target() { const v = parseFloat($('km').value) || 0; return v * (unit === 'mi' ? MI : 1000); }
-function renderUnits() {
+function paintSlider() {
+  const s = $('dist'), v = parseFloat(s.value);
+  s.style.setProperty('--p', ((v - s.min) / (s.max - s.min) * 100) + '%');
+  $('dval').textContent = v % 1 ? v.toFixed(2).replace(/0$/, '') : v;
+}
+function renderControls() {
+  const [lo, hi, st] = ranges[unit];
+  const s = $('dist');
+  s.min = lo; s.max = hi; s.step = st;
+  $('tMin').textContent = lo; $('tMid').textContent = Math.round((lo + hi) / 2); $('tMax').textContent = hi;
   $('uMi').classList.toggle('on', unit === 'mi');
   $('uKm').classList.toggle('on', unit === 'km');
-  $('unitLabel').textContent = unit === 'mi' ? 'miles loop' : 'km loop';
-  const v = parseFloat($('km').value);
-  $('presets').innerHTML = presets[unit].map(p => `<button data-v="${p}" class="${p === v ? 'on' : ''}">${p}${p === 13.1 || p === 21.1 ? ' half' : ''}</button>`).join('');
+  $('mLoop').classList.toggle('on', mode === 'loop');
+  $('mOab').classList.toggle('on', mode === 'oab');
+  $('unitLabel').textContent = unit === 'mi' ? 'miles' : 'km';
+  paintSlider();
   renderOpts();
 }
-function setDist(v) {
-  v = Math.max(0.5, Math.min(50, Math.round(v * 10) / 10));
-  $('km').value = v;
-  store.set('dist_' + unit, v);
-  renderUnits();
-}
-$('km').value = store.get('dist_' + unit, unit === 'mi' ? 3 : 5);
-$('minus').onclick = () => setDist((parseFloat($('km').value) || 1) - 0.5);
-$('plus').onclick = () => setDist((parseFloat($('km').value) || 0) + 0.5);
-$('km').onchange = () => setDist(parseFloat($('km').value) || 1);
-$('presets').onclick = e => { const b = e.target.closest('button'); if (b) setDist(+b.dataset.v); };
+$('dist').value = store.get('dist_' + unit, unit === 'mi' ? 3 : 5);
+$('dist').addEventListener('input', paintSlider);
+$('dist').addEventListener('change', () => { store.set('dist_' + unit, parseFloat($('dist').value)); prefetchRoads(); });
 function switchUnit(u) {
   if (u === unit) return;
   const m = target();
   unit = u; store.set('unit', u);
-  setDist(m / (u === 'mi' ? MI : 1000));
-  if (runMode) updateRun();
+  renderControls();
+  const [lo, hi, st] = ranges[u];
+  $('dist').value = Math.min(hi, Math.max(lo, Math.round(m / (u === 'mi' ? MI : 1000) / st) * st));
+  paintSlider();
 }
 $('uMi').onclick = () => switchUnit('mi');
 $('uKm').onclick = () => switchUnit('km');
+function switchMode(m) { mode = m; store.set('mode', m); renderControls(); }
+$('mLoop').onclick = () => switchMode('loop');
+$('mOab').onclick = () => switchMode('oab');
 
 // ---------- geolocation ----------
 function setStatus(t, err) { $('status').textContent = t; $('status').classList.toggle('err', !!err); }
@@ -185,15 +197,13 @@ function onPos(p) {
   const first = !me;
   me = [p.coords.latitude, p.coords.longitude];
   meMarker.setLatLng(me).addTo(map);
-  if (!customStart) { start = me; }
+  if (!customStart) start = me;
   if (first) {
-    map.setView(me, 15);
+    if (!routes.length) map.setView(me, 15);
     store.set('lastView', me);
-    if (!routes.length) setStatus('Ready. Pick a distance and tap Generate loops.');
-  } else if (follow) {
-    map.panTo(me, { animate: true });
-  }
-  if (runMode) updateRun();
+    if (!routes.length) setStatus('Ready. Pick a distance and tap Generate routes.');
+    prefetchRoads();
+  } else if (follow) map.panTo(me, { animate: true });
 }
 function onPosErr(e) {
   if (me) return;
@@ -201,17 +211,15 @@ function onPosErr(e) {
     ? 'Location is blocked. Allow location for this site in your browser settings, or long-press the map to pick a start.'
     : 'Could not get your location yet. You can long-press the map to pick a start.', true);
 }
-if ('geolocation' in navigator) {
-  navigator.geolocation.watchPosition(onPos, onPosErr, { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });
-} else {
-  setStatus('This browser has no location support. Long-press the map to pick a start.', true);
-}
+if ('geolocation' in navigator) navigator.geolocation.watchPosition(onPos, onPosErr, { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });
+else setStatus('This browser has no location support. Long-press the map to pick a start.', true);
 $('locate').onclick = () => {
   follow = true;
   $('locate').classList.add('on');
   if (customStart && me) {
     customStart = false; start = me; map.removeLayer(startMarker);
     $('hint').textContent = 'Tip: long-press the map to start somewhere else.';
+    prefetchRoads();
   }
   if (me) map.setView(me, Math.max(map.getZoom(), 15));
   else setStatus('Still waiting for your location…');
@@ -230,22 +238,113 @@ function hav(a, b) {
   const h = Math.sin(dp / 2) ** 2 + Math.cos(rad(a[0])) * Math.cos(rad(b[0])) * Math.sin(dl / 2) ** 2;
   return 2 * R * Math.asin(Math.sqrt(h));
 }
+// distance in metres from point p to segment a-b (flat approximation, fine at street scale)
+function segDist(p, a, b) {
+  const k = Math.cos(rad(p[0])) * 111320, m = 110540;
+  const ax = (a[1] - p[1]) * k, ay = (a[0] - p[0]) * m, bx = (b[1] - p[1]) * k, by = (b[0] - p[0]) * m;
+  const dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy;
+  const t = l ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / l)) : 0;
+  return Math.hypot(ax + t * dx, ay + t * dy);
+}
 // Share of the route that is not run twice (1 = perfect loop, 0.5 = pure out-and-back)
 function uniqueShare(pts) {
-  const seen = new Map(); let total = 0, dup = 0;
-  const key = (a, b) => {
-    const k1 = a[0].toFixed(4) + ',' + a[1].toFixed(4), k2 = b[0].toFixed(4) + ',' + b[1].toFixed(4);
-    return k1 < k2 ? k1 + '|' + k2 : k2 + '|' + k1;
-  };
-  const segs = [];
+  const seen = new Map(), segs = []; let total = 0, dup = 0;
+  const kp = a => a[0].toFixed(4) + ',' + a[1].toFixed(4);
   for (let i = 1; i < pts.length; i++) {
     const len = hav(pts[i - 1], pts[i]); total += len;
-    const k = key(pts[i - 1], pts[i]);
-    if (k.split('|')[0] === k.split('|')[1]) continue;
+    const k1 = kp(pts[i - 1]), k2 = kp(pts[i]);
+    if (k1 === k2) continue;
+    const k = k1 < k2 ? k1 + '|' + k2 : k2 + '|' + k1;
     segs.push([k, len]); seen.set(k, (seen.get(k) || 0) + 1);
   }
   for (const [k, len] of segs) if (seen.get(k) > 1) dup += len / 2;
   return total ? Math.max(0, 1 - dup / total) : 1;
+}
+
+// ---------- street data: stoplights and busy roads from OpenStreetMap ----------
+// Busy roads = motorway, trunk, primary and secondary roads. Lights = traffic signals.
+const CELL = 0.0005; // ~50 m grid
+let roads = null;          // {bbox, signals, grid}
+let roadsPromise = null, roadsKey = '';
+function cellKey(lat, lng) { return Math.floor(lat / CELL) + ':' + Math.floor(lng / CELL); }
+function buildIndex(bbox, signals, ways) {
+  const grid = new Map();
+  const add = (k, v) => { let c = grid.get(k); if (!c) grid.set(k, c = { s: [], w: [] }); c[v.length === 2 && typeof v[0] === 'number' ? 's' : 'w'].push(v); };
+  for (const s of signals) add(cellKey(s[0], s[1]), s);
+  for (const w of ways) for (let i = 1; i < w.length; i++) {
+    const a = w[i - 1], b = w[i];
+    const la0 = Math.floor(Math.min(a[0], b[0]) / CELL), la1 = Math.floor(Math.max(a[0], b[0]) / CELL);
+    const lo0 = Math.floor(Math.min(a[1], b[1]) / CELL), lo1 = Math.floor(Math.max(a[1], b[1]) / CELL);
+    if ((la1 - la0 + 1) * (lo1 - lo0 + 1) > 400) continue;
+    for (let x = la0; x <= la1; x++) for (let y = lo0; y <= lo1; y++) add(x + ':' + y, [a, b]);
+  }
+  return { bbox, grid, nSignals: signals.length };
+}
+function inside(b, c) { return c[0] >= b[0] && c[1] >= b[1] && c[2] <= b[2] && c[3] <= b[3]; }
+function wantedBox(goal) {
+  const half = Math.min(goal * 0.45, 9000) + 300;
+  const n = dest(start, half, 0)[0], s = dest(start, half, 180)[0], e = dest(start, half, 90)[1], w = dest(start, half, 270)[1];
+  return [s, w, n, e];
+}
+async function overpass(q) {
+  // ask two free servers at once, take whichever answers first
+  const ctl = new AbortController();
+  const tries = OVERPASS.map(u => fetch(u, { method: 'POST', body: 'data=' + encodeURIComponent(q), signal: ctl.signal })
+    .then(r => r.ok ? r.json() : Promise.reject(new Error('HTTP ' + r.status))));
+  const timer = setTimeout(() => ctl.abort(), 60000);
+  try { const j = await Promise.any(tries); ctl.abort(); return j; } finally { clearTimeout(timer); }
+}
+function loadRoads(goal) {
+  if (!start) return null;
+  const want = wantedBox(goal);
+  if (roads && inside(roads.bbox, want)) return Promise.resolve(roads);
+  // fetch a bit more than needed so small changes reuse it
+  const big = wantedBox(Math.min(goal * 1.4, 21000));
+  const key = big.map(v => v.toFixed(3)).join(',');
+  if (roadsPromise && roadsKey && inside(JSON.parse('[' + roadsKey + ']'), want)) return roadsPromise;
+  roadsKey = key;
+  const bb = big.map(v => v.toFixed(5)).join(',');
+  const q = `[out:json][timeout:50];(node["highway"="traffic_signals"](${bb});node["crossing"="traffic_signals"](${bb});way["highway"~"^(motorway|trunk|primary|secondary)(_link)?$"](${bb}););out skel geom qt;`;
+  roadsPromise = overpass(q).then(j => {
+    const signals = [], ways = [];
+    for (const e of j.elements) {
+      if (e.type === 'node') signals.push([e.lat, e.lon]);
+      else if (e.geometry) ways.push(e.geometry.map(g => [g.lat, g.lon]));
+    }
+    roads = buildIndex(big, signals, ways);
+    return roads;
+  }).catch(err => { console.warn('street data', err); roadsPromise = null; roadsKey = ''; return null; });
+  return roadsPromise;
+}
+function prefetchRoads() { if (start) loadRoads(Math.max(target(), 8000)); }
+
+// Walk the route every ~15 m: how much is on busy roads, and how many separate stoplights it passes
+function streetCheck(line, idx) {
+  let busy = 0, total = 0, lights = 0, lastLight = -1e9, along = 0;
+  const lightPts = [];
+  const near = (p) => {
+    const la = Math.floor(p[0] / CELL), lo = Math.floor(p[1] / CELL);
+    let onBusy = false, sig = null;
+    for (let x = la - 1; x <= la + 1; x++) for (let y = lo - 1; y <= lo + 1; y++) {
+      const c = idx.grid.get(x + ':' + y); if (!c) continue;
+      if (!onBusy) for (const [a, b] of c.w) if (segDist(p, a, b) < 16) { onBusy = true; break; }
+      if (!sig) for (const s of c.s) if (hav(p, s) < 22) { sig = s; break; }
+    }
+    return [onBusy, sig];
+  };
+  for (let i = 1; i < line.length; i++) {
+    const a = line[i - 1], b = line[i], len = hav(a, b);
+    const n = Math.max(1, Math.ceil(len / 15));
+    for (let k = 1; k <= n; k++) {
+      const p = [a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n];
+      const step = len / n; along += step; total += step;
+      const [onBusy, sig] = near(p);
+      if (onBusy) busy += step;
+      if (sig && along - lastLight > 120) { lights++; lightPts.push(sig); lastLight = along; }
+      else if (sig) lastLight = along;
+    }
+  }
+  return { busy: total ? busy / total : 0, lights, lightPts };
 }
 
 // ---------- routing ----------
@@ -255,66 +354,76 @@ async function routeVia(pts) {
   if (!res.ok) throw new Error('Routing server said ' + res.status);
   const j = await res.json();
   if (j.code !== 'Ok' || !j.routes?.length) throw new Error('No route found here');
-  const r = j.routes[0];
-  const line = r.geometry.coordinates.map(c => [c[1], c[0]]);
-  return { dist: r.distance, line, uniq: uniqueShare(line) };
+  const line = j.routes[0].geometry.coordinates.map(c => [c[1], c[0]]);
+  return { dist: j.routes[0].distance, line, uniq: uniqueShare(line) };
 }
-// One loop: points on a circle that passes through the start, resized until the distance fits.
-async function makeLoop(s, goal, bearing, clockwise, nPts) {
-  let radius = goal / (2 * Math.PI * 1.3);
+// Loop: points on a circle that passes through the start. Out & back: one turnaround point.
+// Either way the size is adjusted until the distance fits.
+async function makeRoute(s, goal, bearing, clockwise, nPts, kind) {
+  let radius = kind === 'loop' ? goal / (2 * Math.PI * 1.3) : goal / 2 / 1.25;
   let best = null;
   for (let tries = 0; tries < 6; tries++) {
-    const centre = dest(s, radius, bearing);
-    const back = (bearing + 180) % 360;
-    const pts = [s];
-    for (let k = 1; k <= nPts; k++) {
-      const a = back + (clockwise ? 1 : -1) * k * 360 / (nPts + 1);
-      pts.push(dest(centre, radius, a));
+    let pts;
+    if (kind === 'loop') {
+      const centre = dest(s, radius, bearing), back = (bearing + 180) % 360;
+      pts = [s];
+      for (let k = 1; k <= nPts; k++) pts.push(dest(centre, radius, back + (clockwise ? 1 : -1) * k * 360 / (nPts + 1)));
+      pts.push(s);
+    } else {
+      pts = [s, dest(s, radius, bearing), s];
     }
-    pts.push(s);
     const r = await routeVia(pts);
     r.err = Math.abs(r.dist - goal) / goal;
-    const score = r.err + (1 - r.uniq) * 0.6;
-    r.score = score;
-    if (!best || score < best.score) best = r;
-    if (r.err < 0.04) break;
+    r.base = r.err * 2 + (kind === 'loop' ? (1 - r.uniq) * 0.8 : 0);
+    if (!best || r.base < best.base) best = r;
+    if (r.err < 0.035) break;
     radius *= Math.max(0.5, Math.min(2, goal / r.dist));
   }
+  best.kind = kind;
   return best;
+}
+function finalScore(r) {
+  let s = r.base;
+  if (r.busy != null) s += r.busy * 1.5 + Math.max(0, r.lights - 3) * 0.08;
+  return s;
 }
 
 async function generate() {
   if (!start) { setStatus('Waiting for your location. Or long-press the map to pick a start.', true); return; }
-  const goal = target();
-  if (goal < 500) { setStatus('Pick a distance of at least 0.5.', true); return; }
-  $('go').disabled = true; $('go').textContent = 'Building loops…';
-  routes = []; routeLayer.clearLayers(); renderOpts();
-  const base = Math.random() * 360;
-  const plans = [0, 120, 240].map((off, i) => ({ bearing: (base + off) % 360, cw: Math.random() < .5, n: goal > 6000 ? 4 : 3 }));
-  let done = 0;
-  setStatus('Building 3 loops… 0 of 3');
-  const results = [];
-  // Run one after another to be gentle on the free routing server.
-  for (const p of plans) {
-    try {
-      let r = await makeLoop(start, goal, p.bearing, p.cw, p.n);
-      if (r.uniq < 0.8) { // lots of doubling back: try the other direction once
-        const r2 = await makeLoop(start, goal, p.bearing + 30, !p.cw, p.n);
-        if (r2.score < r.score) r = r2;
-      }
-      results.push(r);
-    } catch (e) { console.warn(e); }
-    setStatus('Building 3 loops… ' + (++done) + ' of 3');
+  const goal = target(), kind = mode;
+  $('go').disabled = true; $('go').textContent = 'Building routes…';
+  routes = []; routeLayer.clearLayers(); renderOpts(); $('help').classList.remove('show');
+  const roadsP = loadRoads(goal);
+  // 6 candidates in different directions, then keep the best 3
+  const base = Math.random() * 360, N = 6;
+  const plans = Array.from({ length: N }, (_, i) => ({ bearing: (base + i * 360 / N) % 360, cw: i % 2 === 0, n: goal > 6000 ? 4 : 3 }));
+  let done = 0; const results = [];
+  setStatus(`Trying ${N} directions… 0 of ${N}`);
+  const worker = async () => {
+    while (plans.length) {
+      const p = plans.shift();
+      try { results.push(await makeRoute(start, goal, p.bearing, p.cw, p.n, kind)); } catch (e) { console.warn(e); }
+      setStatus(`Trying ${N} directions… ${++done} of ${N}`);
+    }
+  };
+  await Promise.all([worker(), worker()]); // two at a time, to be kind to the free server
+  if (!results.length) {
+    $('go').disabled = false; $('go').textContent = 'Generate routes';
+    setStatus('Could not make routes here. Check your connection, or try a different start or distance.', true); return;
   }
-  $('go').disabled = false; $('go').textContent = 'New loops';
-  if (!results.length) { setStatus('Could not make routes here. Check your connection, or try a different start or distance.', true); return; }
-  results.sort((a, b) => a.score - b.score);
+  setStatus('Checking stoplights and busy streets…');
+  const idx = await Promise.race([roadsP || Promise.resolve(null), new Promise(r => setTimeout(() => r(null), 25000))]);
+  if (idx) for (const r of results) Object.assign(r, streetCheck(r.line, idx));
+  results.sort((a, b) => finalScore(a) - finalScore(b));
   const good = results.filter(r => r.err < 0.1);
-  routes = good.length ? good : results;
+  routes = (good.length ? good : results).slice(0, 3);
   sel = 0;
+  $('go').disabled = false; $('go').textContent = 'New routes';
   drawRoutes(true);
-  setStatus(routes.length + ' loops ready. Tap one to pick it.');
-  store.set('last', { start, routes: routes.map(r => ({ dist: r.dist, uniq: r.uniq, line: r.line })) });
+  setStatus(idx
+    ? `${routes.length} routes ready, picked from ${results.length} for quiet streets and few stoplights. Tap one to choose.`
+    : `${routes.length} routes ready. The stoplight and busy-street check timed out this time, so tap New routes to try again.`);
+  store.set('last', { start, routes: routes.map(r => ({ dist: r.dist, uniq: r.uniq, line: r.line, kind: r.kind, busy: r.busy, lights: r.lights, lightPts: r.lightPts })) });
 }
 $('go').onclick = generate;
 
@@ -322,94 +431,78 @@ $('go').onclick = generate;
 function drawRoutes(fit) {
   routeLayer.clearLayers();
   routes.forEach((r, i) => {
-    if (i === sel) return;
-    L.polyline(r.line, { color: COLORS[i], weight: 4, opacity: .45 }).on('click', () => pick(i)).addTo(routeLayer);
+    if (i !== sel) L.polyline(r.line, { color: COLORS[i], weight: 4, opacity: .45 }).on('click', () => pick(i)).addTo(routeLayer);
   });
   const r = routes[sel];
   if (r) {
     L.polyline(r.line, { color: '#fff', weight: 9, opacity: .9 }).addTo(routeLayer);
     const pl = L.polyline(r.line, { color: COLORS[sel], weight: 5 }).addTo(routeLayer);
     addArrows(r.line, COLORS[sel]);
+    for (const s of r.lightPts || []) L.marker(s, { interactive: false, icon: L.divIcon({ className: '', html: '<div class="light"></div>', iconSize: [12, 12] }) }).addTo(routeLayer);
     if (fit) map.fitBounds(pl.getBounds(), { paddingTopLeft: [20, 80], paddingBottomRight: [20, $('sheet').offsetHeight + 20] });
   }
   if (start) startMarker.setLatLng(start).addTo(map);
   renderOpts();
 }
 function addArrows(line, color) {
-  // small chevrons every ~800 m so you know which way to run
   let acc = 0, next = 400;
   for (let i = 1; i < line.length; i++) {
     acc += hav(line[i - 1], line[i]);
     if (acc >= next) {
       const a = line[i - 1], b = line[i];
-      const ang = deg(Math.atan2(b[1] - a[1], (b[0] - a[0]) / Math.cos(rad(a[0])))) ;
+      const ang = deg(Math.atan2((b[1] - a[1]) * Math.cos(rad(a[0])), b[0] - a[0]));
       L.marker(b, { interactive: false, icon: L.divIcon({ className: '', iconSize: [16, 16],
         html: `<svg width="16" height="16" viewBox="0 0 16 16" style="transform:rotate(${ang}deg)"><path d="M3 11l5-6 5 6" fill="none" stroke="${color}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>` }) }).addTo(routeLayer);
       next += 800;
     }
   }
 }
-function pick(i) { sel = i; drawRoutes(false); if (runMode) updateRun(); }
+function pick(i) { sel = i; drawRoutes(false); }
+function detail(r) {
+  const bits = [];
+  if (r.lights != null) bits.push(r.lights + (r.lights === 1 ? ' light' : ' lights'));
+  if (r.busy != null) bits.push(Math.round(r.busy * 100) + '% busy rd');
+  bits.push(r.kind === 'oab' ? 'out & back' : Math.round(r.uniq * 100) + '% loop');
+  return bits.join(' · ');
+}
 function renderOpts() {
-  $('opts').innerHTML = routes.map((r, i) => `<button class="opt ${i === sel ? 'on' : ''}" data-i="${i}" style="--k:${COLORS[i]}"><i></i><b>${fmt(r.dist)} ${unit}</b><span>${Math.round(r.uniq * 100)}% loop</span></button>`).join('');
+  $('opts').innerHTML = routes.map((r, i) => `<button class="opt ${i === sel ? 'on' : ''}" data-i="${i}" style="--k:${COLORS[i]}"><i></i><b>${fmt(r.dist)} ${unit}</b><span>${detail(r)}</span></button>`).join('');
   $('acts').classList.toggle('show', routes.length > 0);
 }
 $('opts').onclick = e => { const b = e.target.closest('.opt'); if (b) pick(+b.dataset.i); };
 
-// ---------- run mode ----------
-function updateRun() {
-  const r = routes[sel]; if (!r || !me) { $('runLeft').textContent = '–'; $('runSub').textContent = 'waiting for GPS'; return; }
-  // nearest point on the route, searched forward from last progress so loops don't confuse it
-  let bestI = r.prog || 0, bestD = Infinity;
-  const from = r.prog || 0, to = Math.min(r.line.length, from + 400);
-  for (let i = from; i < to; i++) { const d = hav(me, r.line[i]); if (d < bestD) { bestD = d; bestI = i; } }
-  if (bestD > 60) for (let i = 0; i < r.line.length; i++) { const d = hav(me, r.line[i]); if (d < bestD) { bestD = d; bestI = i; } }
-  r.prog = bestI;
-  let left = 0; for (let i = bestI + 1; i < r.line.length; i++) left += hav(r.line[i - 1], r.line[i]);
-  $('runLeft').textContent = fmt(left, 2) + ' ' + unit;
-  $('runSub').textContent = bestD > 60 ? 'off route by ' + Math.round(bestD) + ' m' : 'to go';
-}
-$('runBtn').onclick = () => {
-  runMode = !runMode;
-  $('runBtn').classList.toggle('on', runMode);
-  $('runBtn').textContent = runMode ? 'Stop run mode' : 'Start run mode';
-  $('run').classList.toggle('show', runMode);
-  if (runMode) {
-    routes[sel].prog = 0; follow = true; $('locate').classList.add('on');
-    if (me) map.setView(me, 17);
-    updateRun();
-    try { navigator.wakeLock?.request('screen').then(l => window._wl = l).catch(() => {}); } catch {}
-  } else { try { window._wl?.release(); } catch {} }
-};
-
-// ---------- export ----------
-$('gpx').onclick = () => {
-  const r = routes[sel]; if (!r) return;
-  const name = `Loop ${fmt(r.dist)} ${unit}`;
-  const gpx = `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Loop Runner" xmlns="http://www.topografix.com/GPX/1/1">\n<trk><name>${name}</name><trkseg>\n` +
+// ---------- Garmin / GPX ----------
+function gpxFile() {
+  const r = routes[sel]; if (!r) return null;
+  const d = new Date(), day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const name = `${r.kind === 'oab' ? 'Out and back' : 'Loop'} ${fmt(r.dist)} ${unit} ${day}`;
+  const gpx = `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Loop Runner" xmlns="http://www.topografix.com/GPX/1/1">\n<metadata><name>${name}</name></metadata>\n<trk><name>${name}</name><type>running</type><trkseg>\n` +
     r.line.map(p => `<trkpt lat="${p[0].toFixed(6)}" lon="${p[1].toFixed(6)}"/>`).join('\n') + `\n</trkseg></trk>\n</gpx>`;
+  return new File([gpx], name.replace(/\s+/g, '-') + '.gpx', { type: 'application/gpx+xml' });
+}
+function download(f) {
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([gpx], { type: 'application/gpx+xml' }));
-  a.download = name.replace(/\s+/g, '-') + '.gpx';
+  a.href = URL.createObjectURL(f); a.download = f.name;
   document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+$('garmin').onclick = async () => {
+  const f = gpxFile(); if (!f) return;
+  $('help').classList.add('show');
+  try {
+    if (navigator.canShare?.({ files: [f] })) { await navigator.share({ files: [f], title: f.name }); return; }
+  } catch (e) { if (e.name === 'AbortError') return; }
+  download(f);
 };
-$('open').onclick = () => {
-  // Google Maps walking directions through a few points of the loop
-  const r = routes[sel]; if (!r) return;
-  const n = r.line.length, pick = [0.2, 0.4, 0.6, 0.8].map(f => r.line[Math.floor(f * (n - 1))]);
-  const s = r.line[0].map(v => v.toFixed(6)).join(',');
-  const url = `https://www.google.com/maps/dir/?api=1&travelmode=walking&origin=${s}&destination=${s}&waypoints=${pick.map(p => p[0].toFixed(6) + ',' + p[1].toFixed(6)).join('|')}`;
-  window.open(url, '_blank');
-};
+$('gpx').onclick = () => { const f = gpxFile(); if (f) { download(f); $('help').classList.add('show'); } };
 
-renderUnits();
-// restore last routes so the app opens where you left off
+renderControls();
 const last = store.get('last');
 if (last?.routes?.length) {
-  routes = last.routes; start = last.start; sel = 0;
+  routes = last.routes.map(r => ({ kind: 'loop', ...r })); start = last.start; sel = 0;
   drawRoutes(true);
-  setStatus('Showing your last loops. Tap New loops for fresh ones.');
-  $('go').textContent = 'New loops';
+  setStatus('Showing your last routes. Tap New routes for fresh ones.');
+  $('go').textContent = 'New routes';
 }
 }
 </script>
