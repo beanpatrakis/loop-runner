@@ -894,8 +894,11 @@ function simplify(pts, tol) { // Douglas-Peucker in metres, keeps the shape for 
   const stack = [[0, pts.length - 1]];
   while (stack.length) {
     const [a, b] = stack.pop(); let far = 0, idx = -1;
-    const [ax, ay] = xy[a], [bx, by] = xy[b], dx = bx - ax, dy = by - ay, l = Math.hypot(dx, dy) || 1;
-    for (let i = a + 1; i < b; i++) { const d = Math.abs(dy * (xy[i][0] - ax) - dx * (xy[i][1] - ay)) / l; if (d > far) { far = d; idx = i; } }
+    const [ax, ay] = xy[a], [bx, by] = xy[b], dx = bx - ax, dy = by - ay, l = Math.hypot(dx, dy);
+    for (let i = a + 1; i < b; i++) {
+      const d = l ? Math.abs(dy * (xy[i][0] - ax) - dx * (xy[i][1] - ay)) / l : Math.hypot(xy[i][0] - ax, xy[i][1] - ay); // loops start and end at the same spot
+      if (d > far) { far = d; idx = i; }
+    }
     if (far > tol) { keep[idx] = 1; stack.push([a, idx], [idx, b]); }
   }
   return pts.filter((_, i) => keep[i]);
