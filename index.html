@@ -117,7 +117,7 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 {
 // ---------- settings ----------
 const ROUTER = 'https://routing.openstreetmap.de/routed-foot/route/v1/foot/';
-const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
+const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter', 'https://overpass.private.coffee/api/interpreter'];
 const COLORS = ['#ff5a1f', '#38b6ff', '#b388ff'];
 const MI = 1609.344;
 const store = {
@@ -289,8 +289,16 @@ function wantedBox(goal) {
 async function overpass(q) {
   // ask two free servers at once, take whichever answers first
   const ctl = new AbortController();
-  const tries = OVERPASS.map(u => fetch(u, { method: 'POST', body: 'data=' + encodeURIComponent(q), signal: ctl.signal })
-    .then(r => r.ok ? r.json() : Promise.reject(new Error('HTTP ' + r.status))));
+  const ask = async (u) => {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const r = await fetch(u, { method: 'POST', body: 'data=' + encodeURIComponent(q), signal: ctl.signal });
+      if (r.status === 429 || r.status === 504) { await new Promise(w => setTimeout(w, 6000)); continue; } // busy: wait and retry
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json(); // a server that sends an error page fails here and is ignored
+    }
+    throw new Error('busy');
+  };
+  const tries = OVERPASS.map(ask);
   const timer = setTimeout(() => ctl.abort(), 90000);
   try { const j = await Promise.any(tries); ctl.abort(); return j; } finally { clearTimeout(timer); }
 }
@@ -298,6 +306,11 @@ function loadRoads(goal) {
   if (!start) return null;
   const want = wantedBox(goal);
   if (roads && inside(roads.bbox, want)) return Promise.resolve(roads);
+  // saved from an earlier visit?
+  for (const c of store.get('roads', [])) if (inside(c.b, want)) {
+    roads = buildIndex(c.b, c.s, c.w);
+    return Promise.resolve(roads);
+  }
   // fetch a bit more than needed so small changes reuse it
   const big = wantedBox(Math.min(goal * 1.4, 21000));
   const key = big.map(v => v.toFixed(3)).join(',');
@@ -312,6 +325,11 @@ function loadRoads(goal) {
       else if (e.geometry) ways.push(e.geometry.map(g => [g.lat, g.lon]));
     }
     roads = buildIndex(big, signals, ways);
+    // keep the last 3 areas on this phone so it's instant next time
+    const r5 = v => Math.round(v * 1e5) / 1e5;
+    const entry = { b: big, s: signals.map(p => p.map(r5)), w: ways.map(w => w.map(p => p.map(r5))) };
+    const saved = [entry, ...store.get('roads', [])].slice(0, 3);
+    for (let n = saved.length; n > 0; n--) { try { localStorage.setItem('lr_roads', JSON.stringify(saved.slice(0, n))); break; } catch {} }
     return roads;
   }).catch(err => { console.warn('street data', err); roadsPromise = null; roadsKey = ''; return null; });
   return roadsPromise;
