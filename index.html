@@ -55,6 +55,7 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 #dests button em{font-style:normal;color:var(--mute);font-size:12px;flex:none}
 #dests button.on{background:var(--park);color:#fff}
 #dests button.on em{color:#dff5e6}
+#dests .k{flex:none;width:10px;height:10px;border-radius:50%;background:#4cc27a}#dests .k.landmark{background:#ffc531;border-radius:2px;transform:rotate(45deg)}
 #dests button.done{opacity:.5;text-decoration:line-through}
 #go{width:100%;height:54px;border-radius:14px;background:var(--acc);color:#fff;font:700 22px/1 "Barlow Condensed",sans-serif;letter-spacing:.5px}
 #go:disabled{opacity:.6}
@@ -358,11 +359,12 @@ function parsePlaces(els) {
       size = hav([b.minlat, b.minlon], [b.maxlat, b.minlon]) * hav([b.minlat, b.minlon], [b.minlat, b.maxlon]);
     } else continue;
     const park = t.leisure === 'park' || t.leisure === 'nature_reserve' || t.boundary === 'protected_area';
-    if (park && size < 15000) continue; // skip pocket parks
+    if (park && size < 15000 && !(t.wikipedia || t.wikidata)) continue; // skip pocket parks
     const famous = !!(t.wikipedia || t.wikidata);
-    if (!park && !t.tourism && !famous) continue; // skip small plaques and memorial benches
+    // landmarks must be well known (have a Wikipedia/Wikidata page), except scenic viewpoints
+    if (!park && !famous && t.tourism !== 'viewpoint') continue;
     const kind = park ? 'park' : 'landmark';
-    let score = park ? Math.log10(Math.max(size, 1e4)) : 4.4;
+    let score = park ? Math.log10(Math.max(size, 1e4)) : 5;
     if (famous) score += 0.8;
     if (t.tourism === 'viewpoint') score += 0.3;
     const key = t.name.toLowerCase();
@@ -375,7 +377,7 @@ function loadArea(goal) {
   if (!start) return null;
   const want = wantedBox(goal);
   if (area && inside(area.bbox, want)) return Promise.resolve(area);
-  for (const c of store.get('area', [])) if (inside(c.b, want)) {
+  for (const c of store.get('area2', [])) if (inside(c.b, want)) {
     area = buildIndex(c.b, c.s, c.w, c.d);
     return Promise.resolve(area);
   }
@@ -385,9 +387,14 @@ function loadArea(goal) {
   const bb = big.map(v => v.toFixed(5)).join(',');
   const q = `[out:json][timeout:80];
 (node["highway"="traffic_signals"](${bb});node["crossing"="traffic_signals"](${bb});way["highway"~"^(motorway|trunk|primary|secondary)(_link)?$"](${bb}););out skel geom qt;
-(nwr["leisure"~"^(park|nature_reserve)$"]["name"](${bb});nwr["tourism"~"^(attraction|viewpoint)$"]["name"](${bb});nwr["historic"~"^(monument|memorial|castle|fort)$"]["name"](${bb}););out tags bb qt;
-node(${bb})["tourism"~"^(attraction|viewpoint)$"]["name"];out body qt;
-node(${bb})["historic"~"^(monument|memorial)$"]["name"];out body qt;`;
+(nwr["leisure"~"^(park|nature_reserve)$"]["name"](${bb});
+ nwr["tourism"~"^(attraction|viewpoint|museum|zoo|artwork|theme_park|gallery)$"]["name"](${bb});
+ nwr["historic"~"^(monument|memorial|castle|fort|building|landmark|ruins|lighthouse)$"]["name"]["wikidata"](${bb});
+ nwr["leisure"~"^(stadium|garden)$"]["name"]["wikidata"](${bb});
+ nwr["building"~"^(stadium|cathedral|government|church)$"]["name"]["wikidata"](${bb});
+ nwr["man_made"~"^(lighthouse|tower|bridge)$"]["name"]["wikidata"](${bb});
+ nwr["bridge"="yes"]["name"]["wikidata"](${bb}););out tags bb qt;
+(node(${bb})["tourism"]["name"];node(${bb})["historic"]["name"]["wikidata"];node(${bb})["man_made"]["name"]["wikidata"];);out body qt;`;
   areaPromise = overpass(q).then(j => {
     const signals = [], ways = [], tagged = [];
     for (const e of j.elements) {
@@ -399,9 +406,9 @@ node(${bb})["historic"~"^(monument|memorial)$"]["name"];out body qt;`;
     area = buildIndex(big, signals, ways, places);
     const r5 = v => Math.round(v * 1e5) / 1e5;
     const entry = { b: big, s: signals.map(p => p.map(r5)), w: ways.map(w => w.map(p => p.map(r5))), d: places };
-    const saved = [entry, ...store.get('area', [])].slice(0, 3);
-    for (let n = saved.length; n > 0; n--) { try { localStorage.setItem('lr_area', JSON.stringify(saved.slice(0, n))); break; } catch {} }
-    try { localStorage.removeItem('lr_roads'); } catch {} // old format
+    const saved = [entry, ...store.get('area2', [])].slice(0, 3);
+    for (let n = saved.length; n > 0; n--) { try { localStorage.setItem('lr_area2', JSON.stringify(saved.slice(0, n))); break; } catch {} }
+    try { localStorage.removeItem('lr_roads'); localStorage.removeItem('lr_area'); } catch {} // old format
     renderDests();
     return area;
   }).catch(err => { console.warn('map data', err); areaPromise = null; areaBox = null; return null; });
@@ -456,7 +463,7 @@ function renderDests() {
   $('destLabel').textContent = list.length ? 'Run to:' : 'No parks or landmarks in reach for this distance. Try a longer run.';
   if (!list.length) { $('dests').innerHTML = ''; return; }
   $('dests').innerHTML = `<button data-id="auto" class="${destChoice === 'auto' ? 'on' : ''}"><span>Best pick</span></button>` +
-    list.map(p => `<button data-id="${esc(p.id)}" class="${destChoice === p.id ? 'on' : ''} ${been.has(p.id) ? 'done' : ''}"><span>${esc(p.name)}</span><em>${fmt(p.d, 1)} ${unit}</em></button>`).join('') +
+    list.map(p => `<button data-id="${esc(p.id)}" class="${destChoice === p.id ? 'on' : ''} ${been.has(p.id) ? 'done' : ''}"><i class="k ${p.kind}"></i><span>${esc(p.name)}</span><em>${fmt(p.d, 1)} ${unit}</em></button>`).join('') +
     `<button data-id="none" class="${destChoice === 'none' ? 'on' : ''}"><span>Anywhere</span></button>`;
 }
 $('dests').onclick = e => {
