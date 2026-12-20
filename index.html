@@ -90,6 +90,9 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 .leaflet-tooltip.eta::before{display:none}
 .leaflet-tooltip.parkname{background:var(--park);color:#fff;border:0;font:600 12px Inter,sans-serif;border-radius:6px}
 .leaflet-tooltip.parkname::before{border-top-color:var(--park)}
+#edit{display:none;width:100%;height:40px;border-radius:12px;background:var(--panel);color:var(--mute);font-weight:600;font-size:14px;margin-bottom:8px}
+#sheet.compact .ctl,#sheet.compact .hint{display:none}
+#sheet.compact #edit{display:block}
 .hint{font-size:12px;color:var(--mute);margin-top:8px;text-align:center}
 </style>
 </head>
@@ -104,7 +107,9 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 </div>
 
 <section id="sheet">
-  <div class="grab"></div>
+  <div class="grab" id="grab"></div>
+  <button id="edit" type="button">Change distance or place</button>
+  <div class="ctl">
   <div class="row">
     <div class="seg" role="group" aria-label="Route type">
       <button id="mLoop" class="on">Loop</button><button id="mOab">Out &amp; back</button>
@@ -125,6 +130,7 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
   <div class="ticks"><span id="tMin">1</span><span id="tMid">10</span><span id="tMax">20</span></div>
   <div class="label" id="destLabel">Run to:</div>
   <div id="dests" role="group" aria-label="Destination"></div>
+  </div>
   <button id="go">Generate routes</button>
   <div id="status" aria-live="polite">Finding your location…</div>
   <div id="opts"></div>
@@ -411,7 +417,11 @@ function loadArea(goal) {
     try { localStorage.removeItem('lr_roads'); localStorage.removeItem('lr_area'); } catch {} // old format
     renderDests();
     return area;
-  }).catch(err => { console.warn('map data', err); areaPromise = null; areaBox = null; return null; });
+  }).catch(err => {
+    console.warn('map data', err); areaPromise = null; areaBox = null;
+    $('destLabel').textContent = 'The free map data server is busy, so parks and landmarks aren\'t available right now. Routes still work.';
+    return null;
+  });
   return areaPromise;
 }
 function prefetch() { if (start) { loadArea(Math.max(target(), 8000)); renderDests(); } }
@@ -603,7 +613,13 @@ async function generate() {
     const out = [], usedVia = new Set();
     for (const r of pool) { const k = r.via?.id || 'none' + out.length; if (!usedVia.has(k) || pool.length - out.length <= 3 - out.length) { out.push(r); usedVia.add(k); } if (out.length === 3) break; }
     for (const r of pool) { if (out.length === 3) break; if (!out.includes(r)) out.push(r); }
+    // with a place chosen (or Best pick), lead with the best route that actually visits one
+    if (destChoice !== 'none' && !out[0]?.via) {
+      const v = pool.find(r => r.via && finalScore(r) - finalScore(pool[0]) < 0.6);
+      if (v) { out.splice(out.indexOf(v) >= 0 ? out.indexOf(v) : 2, 1); out.unshift(v); out.length = Math.min(out.length, 3); }
+    }
     routes = out; sel = 0;
+    compact(true);
     drawRoutes(fit);
     store.set('last', { start, routes: routes.map(r => ({ dist: r.dist, uniq: r.uniq, line: r.line, kind: r.kind, via: r.via, busy: r.busy, busyRef: r.busyRef, lights: r.lights, lightPts: r.lightPts })) });
   };
@@ -662,6 +678,9 @@ function addArrows(line) {
   }
 }
 function pick(i) { sel = i; drawRoutes(false); }
+function compact(on) { $('sheet').classList.toggle('compact', on); }
+$('edit').onclick = () => compact(false);
+$('grab').onclick = () => routes.length && compact(!$('sheet').classList.contains('compact'));
 function detail(r) {
   const bits = [];
   if (r.lights != null) bits.push(r.lights + (r.lights === 1 ? ' stoplight' : ' stoplights'));
@@ -723,6 +742,7 @@ if (last?.routes?.length) {
   routes = last.routes.map(r => ({ kind: 'loop', ...r })); start = last.start; sel = 0;
   drawRoutes(true);
   setStatus('Showing your last routes. Tap New routes for fresh ones.');
+  compact(true);
   $('go').textContent = 'New routes';
 }
 }
