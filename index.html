@@ -93,7 +93,19 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 .stats b small{font-size:12px;font-weight:600;color:var(--mute);margin-left:2px;letter-spacing:0}
 .opt .sub{display:block;color:var(--mute);font-size:12px;margin-top:6px}
 .opt .been{flex:none;height:28px;padding:0 10px;border-radius:999px;background:var(--panel);font-size:12px;font-weight:600;color:var(--mute)}
-#acts{display:none;gap:8px;margin-top:10px}
+#acts{display:none;gap:8px;margin-top:10px;flex-wrap:wrap}
+#acts button#garmin{flex-basis:100%}
+#share{position:fixed;inset:0;z-index:950;background:#000a;display:grid;place-items:center;padding:16px}
+#share[hidden]{display:none}
+#share .card{background:#fff;border-radius:18px;padding:18px;width:min(380px,100%);text-align:center}
+#share h2{margin:0 0 4px;font:800 20px/1.2 Inter,sans-serif}
+#share p{margin:0 0 12px;color:var(--mute);font-size:14px}
+#qr{width:min(260px,70vw);margin:0 auto 12px}
+#qr svg{width:100%;height:auto;display:block}
+#shareUrl{width:100%;font:13px Inter,sans-serif;padding:10px;border:1px solid var(--line);border-radius:10px;margin-bottom:10px}
+#share .row2{display:flex;gap:8px;flex-wrap:wrap}
+#share .row2 button{flex:1;height:44px;border-radius:999px;border:1.5px solid var(--ink);background:#fff;font-weight:700;font-size:14px}
+#share .row2 button#copyUrl{background:var(--ink);color:#fff}
 #acts.show{display:flex}
 #acts button{flex:1;height:46px;border-radius:999px;background:#fff;border:1.5px solid var(--ink);font-weight:700;font-size:15px}
 #acts button#garmin{background:var(--ink);color:#fff}
@@ -134,6 +146,14 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 
 <div id="v3d" hidden><div id="map3d"></div><div id="v3msg"></div><div class="v3bar"><button id="fly">Fly the route</button><button id="close3d">Back to 2D</button></div></div>
 
+<div id="share" hidden><div class="card" role="dialog" aria-labelledby="shareTitle">
+  <h2 id="shareTitle">Send to your phone</h2>
+  <p>Point your phone's camera at this code and tap the link. The route opens there, ready for Send to Garmin.</p>
+  <div id="qr"></div>
+  <input id="shareUrl" readonly aria-label="Route link">
+  <div class="row2"><button id="copyUrl">Copy link</button><button id="nativeShare" hidden>Share…</button><button id="closeShare">Done</button></div>
+</div></div>
+
 <section id="sheet">
   <div class="grab" id="grab"></div>
   <div class="ctl">
@@ -163,7 +183,8 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
   <div id="opts"></div>
   <div id="acts">
     <button id="garmin">Send to Garmin</button>
-    <button id="gpx">Download GPX</button>
+    <button id="gpx">GPX file</button>
+    <button id="phone">Send to phone</button>
   </div>
   <div id="help">
     <p>Getting it onto your watch:</p>
@@ -683,7 +704,7 @@ function drawRoutes(fit) {
     const pl = L.polyline(r.line, { color: MAIN, weight: 6 }).addTo(routeLayer);
     addArrows(r.line);
     for (const s of r.lightPts || []) L.marker(s, { interactive: false, icon: L.divIcon({ className: '', html: '<div class="light"></div>', iconSize: [12, 12] }) }).addTo(routeLayer);
-    if (r.via) L.marker(r.via.p, { icon: L.divIcon({ className: '', html: '<div class="parkpin"></div>', iconSize: [26, 26], iconAnchor: [13, 26] }) })
+    if (r.via?.p) L.marker(r.via.p, { icon: L.divIcon({ className: '', html: '<div class="parkpin"></div>', iconSize: [26, 26], iconAnchor: [13, 26] }) })
       .bindTooltip(esc(r.via.name), { permanent: true, direction: 'top', offset: [0, -24], className: 'parkname' }).addTo(routeLayer);
     L.tooltip({ permanent: true, direction: 'center', className: 'eta main' }).setLatLng(midPoint(r.line, 0.55)).setContent(eta(r.dist) + ' · ' + fmt(r.dist, 1) + ' ' + unit).addTo(routeLayer);
     if (fit) map.fitBounds(L.featureGroup(routes.map(x => L.polyline(x.line))).getBounds(), { paddingTopLeft: [20, 80], paddingBottomRight: [20, Math.min($('sheet').offsetHeight, innerHeight * .55) + 20] });
@@ -718,7 +739,7 @@ function detail(r) {
 function renderOpts() {
   $('opts').innerHTML = routes.map((r, i) => `<div class="opt ${i === sel ? 'on' : ''}" data-i="${i}" role="button" tabindex="0"><i></i><div>
     <div class="ttl"><strong>${r.via ? 'via ' + esc(r.via.name) : 'Neighborhood ' + (r.kind === 'oab' ? 'out & back' : 'loop')}</strong>
-    ${r.via ? `<button class="been" data-been="${esc(r.via.id)}">Been there</button>` : ''}</div>
+    ${r.via?.p ? `<button class="been" data-been="${esc(r.via.id)}">Been there</button>` : ''}</div>
     <div class="stats"><div><span>Distance</span><b>${fmt(r.dist)}<small>${unit}</small></b></div><div><span>Est. time</span><b>${clock(r.dist)}</b></div>${r.lights != null ? `<div><span>Stoplights</span><b>${r.lights}</b></div>` : ''}</div>
     <span class="sub">${detail(r)}</span></div></div>`).join('');
   $('acts').classList.toggle('show', routes.length > 0);
@@ -791,7 +812,7 @@ async function open3d() {
     map3d.fitBounds(bounds, { padding: 50, duration: 0 });
     map3d.easeTo({ pitch: 62, bearing: -25, duration: 1200 });
     startPin.setLngLat(toLngLat(r.line[0]));
-    if (r.via) viaPin.setLngLat(toLngLat(r.via.p)).addTo(map3d); else viaPin.remove();
+    if (r.via?.p) viaPin.setLngLat(toLngLat(r.via.p)).addTo(map3d); else viaPin.remove();
     $('v3msg').textContent = 'Drag to move, two fingers to tilt and turn.';
   };
   if (map3d) { stopFly(); place(); return; }
@@ -851,12 +872,102 @@ $('btn3d').onclick = open3d;
 $('fly').onclick = fly;
 $('close3d').onclick = () => { stopFly(); $('v3d').hidden = true; };
 
+// ---------- send a route to your phone (QR code or link) ----------
+// The whole route travels inside the link (#r=…), so no account or server is needed.
+function encPoly(pts) { // Google polyline format, 5 decimals
+  let out = '', pl = 0, pg = 0;
+  const enc = v => { v = v < 0 ? ~(v << 1) : v << 1; let s = ''; while (v >= 0x20) { s += String.fromCharCode((0x20 | (v & 0x1f)) + 63); v >>= 5; } return s + String.fromCharCode(v + 63); };
+  for (const [a, b] of pts) { const la = Math.round(a * 1e5), lo = Math.round(b * 1e5); out += enc(la - pl) + enc(lo - pg); pl = la; pg = lo; }
+  return out;
+}
+function decPoly(s) {
+  const pts = []; let i = 0, la = 0, lo = 0;
+  const dec = () => { let r = 0, sh = 0, b; do { b = s.charCodeAt(i++) - 63; r |= (b & 0x1f) << sh; sh += 5; } while (b >= 0x20); return r & 1 ? ~(r >> 1) : r >> 1; };
+  while (i < s.length) { la += dec(); lo += dec(); pts.push([la / 1e5, lo / 1e5]); }
+  return pts;
+}
+function simplify(pts, tol) { // Douglas-Peucker in metres, keeps the shape for the watch
+  if (pts.length < 3) return pts;
+  const k = Math.cos(rad(pts[0][0])) * 111320, m = 110540;
+  const xy = pts.map(p => [p[1] * k, p[0] * m]);
+  const keep = new Uint8Array(pts.length); keep[0] = keep[pts.length - 1] = 1;
+  const stack = [[0, pts.length - 1]];
+  while (stack.length) {
+    const [a, b] = stack.pop(); let far = 0, idx = -1;
+    const [ax, ay] = xy[a], [bx, by] = xy[b], dx = bx - ax, dy = by - ay, l = Math.hypot(dx, dy) || 1;
+    for (let i = a + 1; i < b; i++) { const d = Math.abs(dy * (xy[i][0] - ax) - dx * (xy[i][1] - ay)) / l; if (d > far) { far = d; idx = i; } }
+    if (far > tol) { keep[idx] = 1; stack.push([a, idx], [idx, b]); }
+  }
+  return pts.filter((_, i) => keep[i]);
+}
+function shareLink(r) {
+  let line = simplify(r.line, 4);
+  for (let tol = 6; encPoly(line).length > 1400 && tol < 40; tol += 4) line = simplify(r.line, tol);
+  const data = { k: r.kind, d: Math.round(r.dist), p: encPoly(line) };
+  if (r.via) data.v = r.via.name;
+  if (r.lights != null) data.l = r.lights;
+  if (r.busy != null) data.b = Math.round(r.busy * 100);
+  if (r.climb != null) data.c = Math.round(r.climb);
+  const b64 = btoa(unescape(encodeURIComponent(JSON.stringify(data)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  return location.origin + location.pathname + '#r=' + b64;
+}
+function readLink() {
+  const m = location.hash.match(/^#r=([\w-]+)/); if (!m) return null;
+  try {
+    const data = JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/-/g, '+').replace(/_/g, '/')))));
+    const line = decPoly(data.p); if (line.length < 2) return null;
+    return { kind: data.k === 'oab' ? 'oab' : 'loop', dist: +data.d || 0, line, uniq: uniqueShare(line),
+      via: data.v ? { id: 'shared', name: String(data.v) } : null,
+      lights: data.l, busy: data.b != null ? data.b / 100 : undefined, climb: data.c };
+  } catch { return null; }
+}
+let qrLib = null;
+function loadQr() {
+  return qrLib ||= new Promise((ok, no) => {
+    const s = document.createElement('script');
+    s.src = 'https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js';
+    s.onload = () => ok(window.qrcode); s.onerror = () => { qrLib = null; no(); };
+    document.head.appendChild(s);
+  });
+}
+$('phone').onclick = async () => {
+  const r = routes[sel]; if (!r) return;
+  const url = shareLink(r);
+  $('shareUrl').value = url;
+  $('qr').innerHTML = '<p>Making QR code…</p>';
+  $('share').hidden = false;
+  $('nativeShare').hidden = !navigator.share;
+  try {
+    const qrcode = await loadQr();
+    const q = qrcode(0, 'L'); q.addData(url); q.make();
+    $('qr').innerHTML = q.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
+  } catch { $('qr').innerHTML = '<p>Could not make the QR code. Copy the link instead.</p>'; }
+};
+$('copyUrl').onclick = async () => {
+  try { await navigator.clipboard.writeText($('shareUrl').value); $('copyUrl').textContent = 'Copied'; }
+  catch { $('shareUrl').select(); $('copyUrl').textContent = 'Press Ctrl+C'; }
+  setTimeout(() => { $('copyUrl').textContent = 'Copy link'; }, 2000);
+};
+$('nativeShare').onclick = () => navigator.share?.({ title: 'Running route', url: $('shareUrl').value }).catch(() => {});
+$('closeShare').onclick = () => { $('share').hidden = true; };
+$('share').onclick = e => { if (e.target === $('share')) $('share').hidden = true; };
+
 $('gpx').onclick = () => { const f = gpxFile(); if (f) { download(f); $('help').classList.add('show'); } };
 
 renderControls();
 getProfile().catch(() => {}); // get the routing profile ready early
+const shared = readLink();
 const last = store.get('last');
-if (last?.routes?.length) {
+if (shared) {
+  routes = [shared]; start = shared.line[0]; sel = 0; customStart = true;
+  drawRoutes(true);
+  compact(true);
+  setStatus('Route opened from your link.');
+  $('go').textContent = 'New routes';
+  store.set('last', { start, routes });
+  history.replaceState(null, '', location.pathname); // clean address, route stays saved
+  $('help').classList.add('show');
+} else if (last?.routes?.length) {
   routes = last.routes.map(r => ({ kind: 'loop', ...r })); start = last.start; sel = 0;
   drawRoutes(true);
   setStatus('Showing your last routes. Tap New routes for fresh ones.');
