@@ -21,7 +21,17 @@ html,body{height:100%;margin:0}
 body{background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent;font-variant-numeric:tabular-nums}
 #map{position:fixed;inset:0;background:#eef0f2}
 .leaflet-control-attribution{font-size:11px}
-.leaflet-tile-pane{filter:saturate(.45) contrast(.92) brightness(1.05)}
+.muted .leaflet-tile-pane{filter:saturate(.45) contrast(.92) brightness(1.05)}
+.tbtn{height:36px;padding:0 12px;border-radius:999px;background:var(--panel);font-weight:700;font-size:13px}
+.tbtn.first{margin-left:auto}
+.fab{margin-left:0!important}
+#v3d{position:fixed;inset:0;z-index:900;background:#0b0e10}
+#v3d[hidden]{display:none}
+#map3d{position:absolute;inset:0}
+.v3bar{position:absolute;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 14px);display:flex;gap:8px;max-width:520px;margin:0 auto}
+.v3bar button{flex:1;height:48px;border-radius:999px;font-weight:700;font-size:15px;background:#fff;color:var(--ink);box-shadow:0 2px 10px #0006}
+.v3bar #fly{background:var(--acc);color:#fff}
+#v3msg{position:absolute;top:calc(env(safe-area-inset-top) + 12px);left:12px;right:60px;color:#fff;font-size:13px;font-weight:600;text-shadow:0 1px 3px #000}
 button{font:inherit;color:inherit;border:0;cursor:pointer}
 button:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 .top{position:fixed;top:0;left:0;right:0;padding:calc(env(safe-area-inset-top) + 8px) 12px 8px;display:flex;gap:8px;align-items:center;z-index:500;background:#fff;box-shadow:0 1px 0 var(--line),0 2px 8px #0000000d}
@@ -115,10 +125,14 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 
 <div class="top">
   <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M7 22c0-8 5-14 12-14 5 0 7 3 7 7 0 6-6 10-12 10" fill="none" stroke="#f2541b" stroke-width="4" stroke-linecap="round"/><circle cx="7" cy="23" r="3.5" fill="#1f1f24"/></svg><span>Loop<b>Runner</b></span></div>
+  <button class="tbtn first" id="layerBtn" aria-label="Switch map style">Map</button>
+  <button class="tbtn" id="btn3d" aria-label="Show route in 3D" hidden>3D</button>
   <button class="fab" id="locate" aria-label="Center on my location">
     <svg viewBox="0 0 24 24" fill="none" stroke="#1f1f24" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
   </button>
 </div>
+
+<div id="v3d" hidden><div id="map3d"></div><div id="v3msg"></div><div class="v3bar"><button id="fly">Fly the route</button><button id="close3d">Back to 2D</button></div></div>
 
 <section id="sheet">
   <div class="grab" id="grab"></div>
@@ -188,10 +202,27 @@ let routes = [], sel = 0, follow = true, genId = 0;
 // ---------- map ----------
 const lastView = store.get('lastView');
 const map = L.map('map', { zoomControl: false }).setView(lastView || [39.5, -98.35], lastView ? 14 : 4);
-L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-  maxZoom: 19,
-  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · routes <a href="https://routing.openstreetmap.de/about.html">FOSSGIS</a>'
-}).addTo(map);
+const ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · routes <a href="https://routing.openstreetmap.de/about.html">FOSSGIS</a>';
+const SAT_URL = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
+const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/';
+const baseLayers = {
+  map: L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: ATTR }),
+  sat: L.layerGroup([
+    L.tileLayer(SAT_URL, { maxZoom: 19, attribution: 'Imagery &copy; Esri, Maxar, Earthstar Geographics · ' + ATTR }),
+    L.tileLayer(ESRI + 'Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, opacity: .6 }),
+    L.tileLayer(ESRI + 'Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19 })
+  ])
+};
+let base = store.get('base', 'sat');
+function setBase(b) {
+  base = b; store.set('base', b);
+  for (const k in baseLayers) if (k !== b) map.removeLayer(baseLayers[k]);
+  baseLayers[b].addTo(map);
+  map.getContainer().classList.toggle('muted', b === 'map');
+  $('layerBtn').textContent = b === 'sat' ? 'Map' : 'Satellite';
+}
+setBase(base);
+$('layerBtn').onclick = () => setBase(base === 'sat' ? 'map' : 'sat');
 const meMarker = L.marker([0, 0], { icon: L.divIcon({ className: '', html: '<div class="me"></div>', iconSize: [18, 18] }), interactive: false, zIndexOffset: 1000 });
 const startMarker = L.marker([0, 0], { icon: L.divIcon({ className: '', html: '<div class="startpin"></div>', iconSize: [22, 22] }), interactive: false, zIndexOffset: 900 });
 const routeLayer = L.layerGroup().addTo(map);
@@ -691,7 +722,7 @@ function addArrows(line) {
     }
   }
 }
-function pick(i) { sel = i; drawRoutes(false); document.querySelector(`.opt[data-i="${i}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' }); }
+function pick(i) { sel = i; drawRoutes(false); open3d.place?.(); document.querySelector(`.opt[data-i="${i}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' }); }
 function compact(on) { $('sheet').classList.toggle('compact', on); }
 $('edit').onclick = () => compact(false);
 $('grab').onclick = () => routes.length && compact(!$('sheet').classList.contains('compact'));
@@ -709,6 +740,7 @@ function renderOpts() {
     <div class="stats"><div><span>Distance</span><b>${fmt(r.dist)}<small>${unit}</small></b></div><div><span>Est. time</span><b>${clock(r.dist)}</b></div>${r.lights != null ? `<div><span>Stoplights</span><b>${r.lights}</b></div>` : ''}</div>
     <span class="sub">${detail(r)}</span></div></div>`).join('');
   $('acts').classList.toggle('show', routes.length > 0);
+  $('btn3d').hidden = !routes.length;
 }
 $('opts').onclick = e => {
   const b = e.target.closest('[data-been]');
@@ -747,6 +779,96 @@ $('garmin').onclick = async () => {
   } catch (e) { if (e.name === 'AbortError') return; }
   download(f);
 };
+// ---------- 3D view (MapLibre, loaded only when you open it) ----------
+let lib3d = null, map3d = null, flying = false, flyRaf = 0, startPin = null, viaPin = null;
+function load3d() {
+  if (lib3d) return lib3d;
+  lib3d = new Promise((ok, fail) => {
+    const css = document.createElement('link');
+    css.rel = 'stylesheet'; css.href = 'https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css';
+    document.head.appendChild(css);
+    const js = document.createElement('script');
+    js.src = 'https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js';
+    js.onload = () => ok(window.maplibregl);
+    js.onerror = () => { lib3d = null; fail(new Error('3D library did not load')); };
+    document.head.appendChild(js);
+  });
+  return lib3d;
+}
+const toLngLat = p => [p[1], p[0]];
+function routeGeo(r) { return { type: 'Feature', geometry: { type: 'LineString', coordinates: r.line.map(toLngLat) } }; }
+async function open3d() {
+  const r = routes[sel]; if (!r) return;
+  $('v3d').hidden = false;
+  $('v3msg').textContent = 'Loading 3D…';
+  let gl;
+  try { gl = await load3d(); } catch { $('v3msg').textContent = 'Could not load 3D. Check your connection and try again.'; return; }
+  const bounds = r.line.reduce((b, p) => b.extend(toLngLat(p)), new gl.LngLatBounds(toLngLat(r.line[0]), toLngLat(r.line[0])));
+  const place = () => {
+    map3d.getSource('route').setData(routeGeo(r));
+    map3d.fitBounds(bounds, { padding: 50, duration: 0 });
+    map3d.easeTo({ pitch: 62, bearing: -25, duration: 1200 });
+    startPin.setLngLat(toLngLat(r.line[0]));
+    if (r.via) viaPin.setLngLat(toLngLat(r.via.p)).addTo(map3d); else viaPin.remove();
+    $('v3msg').textContent = 'Drag to move, two fingers to tilt and turn.';
+  };
+  if (map3d) { stopFly(); place(); return; }
+  map3d = new gl.Map({
+    container: 'map3d', maxPitch: 80, attributionControl: { compact: true },
+    style: {
+      version: 8,
+      sources: {
+        sat: { type: 'raster', tiles: [SAT_URL], tileSize: 256, maxzoom: 19, attribution: 'Imagery &copy; Esri, Maxar, Earthstar Geographics' },
+        dem: { type: 'raster-dem', tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'], encoding: 'terrarium', tileSize: 256, maxzoom: 15, attribution: 'Terrain: Mapzen / AWS Open Data' },
+        route: { type: 'geojson', data: routeGeo(r) }
+      },
+      layers: [
+        { id: 'sat', type: 'raster', source: 'sat' },
+        { id: 'casing', type: 'line', source: 'route', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#fff', 'line-width': 9 } },
+        { id: 'line', type: 'line', source: 'route', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': MAIN, 'line-width': 5 } }
+      ],
+      terrain: { source: 'dem', exaggeration: 1.5 }
+    },
+    bounds, fitBoundsOptions: { padding: 50 }
+  });
+  map3d.addControl(new gl.NavigationControl({ visualizePitch: true }), 'top-right');
+  const pinEl = c => { const d = document.createElement('div'); d.className = c; return d; };
+  startPin = new gl.Marker({ element: pinEl('startpin') }).setLngLat(toLngLat(r.line[0])).addTo(map3d);
+  viaPin = new gl.Marker({ element: pinEl('parkpin'), anchor: 'bottom' });
+  map3d.on('load', place);
+  open3d.place = () => { const rr = routes[sel]; if (rr) { stopFly(); map3d.getSource('route').setData(routeGeo(rr)); } };
+}
+function stopFly() { flying = false; cancelAnimationFrame(flyRaf); $('fly').textContent = 'Fly the route'; }
+function fly() {
+  const r = routes[sel]; if (!r || !map3d) return;
+  if (flying) { stopFly(); return; }
+  const cum = [0]; for (let i = 1; i < r.line.length; i++) cum.push(cum[i - 1] + hav(r.line[i - 1], r.line[i]));
+  const total = cum[cum.length - 1];
+  const at = d => {
+    d = Math.max(0, Math.min(total, d));
+    let i = 1; while (i < cum.length - 1 && cum[i] < d) i++;
+    const f = (d - cum[i - 1]) / ((cum[i] - cum[i - 1]) || 1), a = r.line[i - 1], b = r.line[i];
+    return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
+  };
+  const secs = Math.min(60, Math.max(20, total / 180));
+  let t0 = null, heading = brng(r.line[0], at(200));
+  flying = true; $('fly').textContent = 'Stop';
+  const step = ts => {
+    if (!flying) return;
+    if (t0 == null) t0 = ts;
+    const d = (ts - t0) / 1000 / secs * total;
+    if (d >= total) { stopFly(); map3d.easeTo({ pitch: 62, duration: 1000 }); return; }
+    const p = at(d), want = brng(p, at(d + 250));
+    let diff = ((want - heading + 540) % 360) - 180; heading = (heading + diff * 0.04 + 360) % 360; // smooth turns
+    map3d.jumpTo({ center: toLngLat(p), bearing: heading, pitch: 68, zoom: 16.3 });
+    flyRaf = requestAnimationFrame(step);
+  };
+  flyRaf = requestAnimationFrame(step);
+}
+$('btn3d').onclick = open3d;
+$('fly').onclick = fly;
+$('close3d').onclick = () => { stopFly(); $('v3d').hidden = true; };
+
 $('gpx').onclick = () => { const f = gpxFile(); if (f) { download(f); $('help').classList.add('show'); } };
 
 renderControls();
