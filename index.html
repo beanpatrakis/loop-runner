@@ -129,7 +129,7 @@ const $ = id => document.getElementById(id);
 let unit = store.get('unit', 'mi');
 let mode = store.get('mode', 'loop');
 let me = null, start = null, customStart = false;
-let routes = [], sel = 0, follow = true;
+let routes = [], sel = 0, follow = true, genId = 0;
 
 // ---------- map ----------
 const lastView = store.get('lastView');
@@ -164,7 +164,7 @@ function renderControls() {
   const [lo, hi, st] = ranges[unit];
   const s = $('dist');
   s.min = lo; s.max = hi; s.step = st;
-  $('tMin').textContent = lo; $('tMid').textContent = Math.round((lo + hi) / 2); $('tMax').textContent = hi;
+  $('tMin').textContent = lo; $('tMid').textContent = Math.floor((lo + hi) / 2); $('tMax').textContent = hi;
   $('uMi').classList.toggle('on', unit === 'mi');
   $('uKm').classList.toggle('on', unit === 'km');
   $('mLoop').classList.toggle('on', mode === 'loop');
@@ -291,7 +291,7 @@ async function overpass(q) {
   const ctl = new AbortController();
   const tries = OVERPASS.map(u => fetch(u, { method: 'POST', body: 'data=' + encodeURIComponent(q), signal: ctl.signal })
     .then(r => r.ok ? r.json() : Promise.reject(new Error('HTTP ' + r.status))));
-  const timer = setTimeout(() => ctl.abort(), 60000);
+  const timer = setTimeout(() => ctl.abort(), 90000);
   try { const j = await Promise.any(tries); ctl.abort(); return j; } finally { clearTimeout(timer); }
 }
 function loadRoads(goal) {
@@ -304,7 +304,7 @@ function loadRoads(goal) {
   if (roadsPromise && roadsKey && inside(JSON.parse('[' + roadsKey + ']'), want)) return roadsPromise;
   roadsKey = key;
   const bb = big.map(v => v.toFixed(5)).join(',');
-  const q = `[out:json][timeout:50];(node["highway"="traffic_signals"](${bb});node["crossing"="traffic_signals"](${bb});way["highway"~"^(motorway|trunk|primary|secondary)(_link)?$"](${bb}););out skel geom qt;`;
+  const q = `[out:json][timeout:80];(node["highway"="traffic_signals"](${bb});node["crossing"="traffic_signals"](${bb});way["highway"~"^(motorway|trunk|primary|secondary)(_link)?$"](${bb}););out skel geom qt;`;
   roadsPromise = overpass(q).then(j => {
     const signals = [], ways = [];
     for (const e of j.elements) {
@@ -350,7 +350,12 @@ function streetCheck(line, idx) {
 // ---------- routing ----------
 async function routeVia(pts) {
   const coords = pts.map(p => p[1].toFixed(6) + ',' + p[0].toFixed(6)).join(';');
-  const res = await fetch(ROUTER + coords + '?overview=full&geometries=geojson&continue_straight=false');
+  let res;
+  for (let attempt = 0; attempt < 4; attempt++) {
+    res = await fetch(ROUTER + coords + '?overview=full&geometries=geojson&continue_straight=false');
+    if (res.status !== 429) break;
+    await new Promise(r => setTimeout(r, 1200 * (attempt + 1))); // server says slow down
+  }
   if (!res.ok) throw new Error('Routing server said ' + res.status);
   const j = await res.json();
   if (j.code !== 'Ok' || !j.routes?.length) throw new Error('No route found here');
@@ -362,7 +367,7 @@ async function routeVia(pts) {
 async function makeRoute(s, goal, bearing, clockwise, nPts, kind) {
   let radius = kind === 'loop' ? goal / (2 * Math.PI * 1.3) : goal / 2 / 1.25;
   let best = null;
-  for (let tries = 0; tries < 6; tries++) {
+  for (let tries = 0; tries < 5; tries++) {
     let pts;
     if (kind === 'loop') {
       const centre = dest(s, radius, bearing), back = (bearing + 180) % 360;
@@ -376,7 +381,7 @@ async function makeRoute(s, goal, bearing, clockwise, nPts, kind) {
     r.err = Math.abs(r.dist - goal) / goal;
     r.base = r.err * 2 + (kind === 'loop' ? (1 - r.uniq) * 0.8 : 0);
     if (!best || r.base < best.base) best = r;
-    if (r.err < 0.035) break;
+    if (r.err < 0.04) break;
     radius *= Math.max(0.5, Math.min(2, goal / r.dist));
   }
   best.kind = kind;
@@ -406,24 +411,38 @@ async function generate() {
       setStatus(`Trying ${N} directions… ${++done} of ${N}`);
     }
   };
-  await Promise.all([worker(), worker()]); // two at a time, to be kind to the free server
+  await worker(); // one at a time, to be kind to the free server
   if (!results.length) {
     $('go').disabled = false; $('go').textContent = 'Generate routes';
     setStatus('Could not make routes here. Check your connection, or try a different start or distance.', true); return;
   }
-  setStatus('Checking stoplights and busy streets…');
-  const idx = await Promise.race([roadsP || Promise.resolve(null), new Promise(r => setTimeout(() => r(null), 25000))]);
-  if (idx) for (const r of results) Object.assign(r, streetCheck(r.line, idx));
-  results.sort((a, b) => finalScore(a) - finalScore(b));
-  const good = results.filter(r => r.err < 0.1);
-  routes = (good.length ? good : results).slice(0, 3);
-  sel = 0;
+  const gen = ++genId;
+  const show = (idx) => {
+    if (idx) for (const r of results) if (r.busy == null) Object.assign(r, streetCheck(r.line, idx));
+    results.sort((a, b) => finalScore(a) - finalScore(b));
+    const good = results.filter(r => r.err < 0.1);
+    routes = (good.length ? good : results).slice(0, 3);
+    sel = 0;
+    drawRoutes(true);
+    store.set('last', { start, routes: routes.map(r => ({ dist: r.dist, uniq: r.uniq, line: r.line, kind: r.kind, busy: r.busy, lights: r.lights, lightPts: r.lightPts })) });
+  };
   $('go').disabled = false; $('go').textContent = 'New routes';
-  drawRoutes(true);
-  setStatus(idx
-    ? `${routes.length} routes ready, picked from ${results.length} for quiet streets and few stoplights. Tap one to choose.`
-    : `${routes.length} routes ready. The stoplight and busy-street check timed out this time, so tap New routes to try again.`);
-  store.set('last', { start, routes: routes.map(r => ({ dist: r.dist, uniq: r.uniq, line: r.line, kind: r.kind, busy: r.busy, lights: r.lights, lightPts: r.lightPts })) });
+  if (roads && roadsP && inside(roads.bbox, wantedBox(goal))) {
+    show(roads);
+    setStatus(`${routes.length} routes ready, picked from ${results.length} for quiet streets and few stoplights. Tap one to choose.`);
+    return;
+  }
+  show(null);
+  if (!roadsP) { setStatus(`${routes.length} routes ready. Couldn't load stoplight data, so these aren't checked for busy streets yet.`); return; }
+  setStatus(`${routes.length} routes ready. Still checking stoplights and busy streets, the list may reshuffle…`);
+  const idx = await Promise.race([roadsP, new Promise(r => setTimeout(() => r(null), 90000))]);
+  if (gen !== genId) return; // a newer search started
+  if (idx) {
+    show(idx);
+    setStatus(`${routes.length} routes ready, picked from ${results.length} for quiet streets and few stoplights. Tap one to choose.`);
+  } else {
+    setStatus(`${routes.length} routes ready. The free stoplight data server is busy right now, so these aren't checked for busy streets.`);
+  }
 }
 $('go').onclick = generate;
 
