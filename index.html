@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Loop Runner</title>
+<meta name="description" content="Free loop running route generator. Pick a distance and get fresh loop routes from wherever you are.">
+<meta name="theme-color" content="#11171c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Loop Runner">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2311171c'/%3E%3Cpath d='M18 40c0-12 8-22 18-22 7 0 10 5 10 10 0 9-9 16-18 16' fill='none' stroke='%23ff5a1f' stroke-width='6' stroke-linecap='round'/%3E%3Ccircle cx='18' cy='42' r='5' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%2311171c'/%3E%3Cpath d='M18 40c0-12 8-22 18-22 7 0 10 5 10 10 0 9-9 16-18 16' fill='none' stroke='%23ff5a1f' stroke-width='6' stroke-linecap='round'/%3E%3Ccircle cx='18' cy='42' r='5' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{--bg:#11171c;--panel:#182129;--line:#2a3640;--ink:#f3f5f6;--mute:#9aa7b1;--acc:#ff5a1f;--b:#38b6ff;--c:#b388ff}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
+#map{position:fixed;inset:0;background:#dfe3e6}
+.leaflet-control-attribution{font-size:11px}
+button{font:inherit;color:inherit;border:0;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--b);outline-offset:2px}
+.top{position:fixed;top:calc(env(safe-area-inset-top) + 10px);left:12px;right:12px;display:flex;gap:8px;align-items:center;z-index:500;pointer-events:none}
+.brand{pointer-events:auto;background:var(--bg);border-radius:12px;padding:8px 12px;font:700 22px/1 "Barlow Condensed",sans-serif;letter-spacing:.3px;box-shadow:0 2px 10px #0005}
+.brand b{color:var(--acc)}
+.fab{pointer-events:auto;margin-left:auto;width:48px;height:48px;border-radius:50%;background:var(--bg);display:grid;place-items:center;box-shadow:0 2px 10px #0005}
+.fab svg{width:24px;height:24px}
+.fab.on{background:var(--b)}
+#sheet{position:fixed;left:0;right:0;bottom:0;z-index:600;background:var(--bg);border-radius:20px 20px 0 0;padding:10px 16px calc(env(safe-area-inset-bottom) + 14px);box-shadow:0 -4px 24px #0006;max-width:640px;margin:0 auto}
+.grab{width:40px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 10px}
+.row{display:flex;gap:8px;align-items:center}
+.dist{display:flex;align-items:center;gap:6px;flex:1}
+.step{width:44px;height:44px;border-radius:12px;background:var(--panel);font-size:24px;line-height:1}
+.val{flex:1;text-align:center}
+.val input{width:100%;max-width:140px;background:transparent;border:0;color:var(--ink);text-align:center;font:700 44px/1 "Barlow Condensed",sans-serif;padding:0}
+.val small{display:block;color:var(--mute);font-size:13px;margin-top:-2px}
+.unit{display:flex;background:var(--panel);border-radius:12px;padding:3px}
+.unit button{padding:0 12px;height:38px;border-radius:9px;background:transparent;color:var(--mute);font-weight:600}
+.unit button.on{background:var(--ink);color:var(--bg)}
+.presets{display:flex;gap:6px;margin:12px 0;overflow-x:auto;scrollbar-width:none}
+.presets button{flex:none;height:36px;padding:0 14px;border-radius:18px;background:var(--panel);font-weight:500;font-size:15px}
+.presets button.on{background:var(--ink);color:var(--bg)}
+#go{width:100%;height:54px;border-radius:14px;background:var(--acc);color:#fff;font:700 22px/1 "Barlow Condensed",sans-serif;letter-spacing:.5px}
+#go:disabled{opacity:.6}
+#status{color:var(--mute);font-size:14px;min-height:20px;margin:8px 2px 0}
+#status.err{color:#ff8a80}
+#opts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
+#opts:empty{display:none}
+.opt{background:var(--panel);border-radius:12px;padding:8px 10px;text-align:left;border:2px solid transparent}
+.opt.on{border-color:var(--k)}
+.opt i{display:block;width:22px;height:4px;border-radius:2px;background:var(--k);margin-bottom:6px}
+.opt b{display:block;font:700 24px/1 "Barlow Condensed",sans-serif}
+.opt span{display:block;color:var(--mute);font-size:12px;margin-top:2px}
+#acts{display:none;gap:8px;margin-top:10px}
+#acts.show{display:flex}
+#acts button{flex:1;height:44px;border-radius:12px;background:var(--panel);font-weight:600;font-size:15px}
+#acts button.on{background:var(--b);color:#05131c}
+#run{display:none;position:fixed;top:calc(env(safe-area-inset-top) + 68px);left:12px;z-index:500;background:var(--bg);border-radius:12px;padding:8px 12px;box-shadow:0 2px 10px #0005}
+#run.show{display:block}
+#run b{font:700 30px/1 "Barlow Condensed",sans-serif}
+#run span{display:block;color:var(--mute);font-size:12px}
+.me{width:18px;height:18px;border-radius:50%;background:var(--b);border:3px solid #fff;box-shadow:0 0 0 6px #38b6ff44}
+.startpin{width:22px;height:22px;border-radius:50%;background:var(--acc);border:4px solid #fff;box-shadow:0 1px 6px #0007}
+.hint{font-size:12px;color:var(--mute);margin-top:6px;text-align:center}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div id="map" role="application" aria-label="Map"></div>
+
+<div class="top">
+  <div class="brand">Loop<b>Runner</b></div>
+  <button class="fab" id="locate" aria-label="Center on my location">
+    <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
+  </button>
+</div>
+
+<div id="run" aria-live="polite"><b id="runLeft">0.0</b><span id="runSub">to go</span></div>
+
+<section id="sheet">
+  <div class="grab"></div>
+  <div class="row">
+    <div class="dist">
+      <button class="step" id="minus" aria-label="Shorter">−</button>
+      <label class="val"><input id="km" type="number" inputmode="decimal" min="0.5" max="50" step="0.5" value="5" aria-label="Distance"><small id="unitLabel">miles loop</small></label>
+      <button class="step" id="plus" aria-label="Longer">+</button>
+    </div>
+    <div class="unit" role="group" aria-label="Units">
+      <button id="uMi" class="on">mi</button><button id="uKm">km</button>
+    </div>
+  </div>
+  <div class="presets" id="presets"></div>
+  <button id="go">Generate loops</button>
+  <div id="status" aria-live="polite">Finding your location…</div>
+  <div id="opts"></div>
+  <div id="acts">
+    <button id="runBtn">Start run mode</button>
+    <button id="gpx">Save GPX</button>
+    <button id="open">Open in Maps</button>
+  </div>
+  <div class="hint" id="hint">Tip: long-press the map to start somewhere else.</div>
+</section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+// ---------- settings ----------
+const ROUTER = 'https://routing.openstreetmap.de/routed-foot/route/v1/foot/';
+const COLORS = ['#ff5a1f', '#38b6ff', '#b388ff'];
+const MI = 1609.344;
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('lr_' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('lr_' + k, JSON.stringify(v)); } catch {} }
+};
+
+let unit = store.get('unit', 'mi');
+let me = null;          // live position [lat, lng]
+let start = null;       // route start [lat, lng]
+let customStart = false;
+let routes = [];
+let sel = 0;
+let follow = true;
+let runMode = false;
+const $ = id => document.getElementById(id);
+
+// ---------- map ----------
+const map = L.map('map', { zoomControl: false, attributionControl: true }).setView(store.get('lastView', [39.5, -98.35]), store.get('lastView') ? 14 : 4);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  maxZoom: 19,
+  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · routes <a href="https://routing.openstreetmap.de/about.html">FOSSGIS</a>'
+}).addTo(map);
+const meMarker = L.marker([0, 0], { icon: L.divIcon({ className: '', html: '<div class="me"></div>', iconSize: [18, 18] }), interactive: false, zIndexOffset: 1000 });
+const startMarker = L.marker([0, 0], { icon: L.divIcon({ className: '', html: '<div class="startpin"></div>', iconSize: [22, 22] }), interactive: false });
+const routeLayer = L.layerGroup().addTo(map);
+map.on('dragstart', () => { follow = false; $('locate').classList.remove('on'); });
+
+// long-press / right-click to set a custom start
+map.on('contextmenu', e => {
+  start = [e.latlng.lat, e.latlng.lng];
+  customStart = true;
+  startMarker.setLatLng(start).addTo(map);
+  setStatus('Start moved here. Tap Generate loops.');
+  $('hint').textContent = 'Tap the location button to start from where you are again.';
+});
+
+// ---------- units / distance ----------
+const presets = { mi: [1, 2, 3, 4, 5, 6, 8, 10, 13.1], km: [2, 3, 5, 8, 10, 12, 15, 21.1] };
+function fmt(m, digits = 2) { return (m / (unit === 'mi' ? MI : 1000)).toFixed(digits); }
+function target() { const v = parseFloat($('km').value) || 0; return v * (unit === 'mi' ? MI : 1000); }
+function renderUnits() {
+  $('uMi').classList.toggle('on', unit === 'mi');
+  $('uKm').classList.toggle('on', unit === 'km');
+  $('unitLabel').textContent = unit === 'mi' ? 'miles loop' : 'km loop';
+  const v = parseFloat($('km').value);
+  $('presets').innerHTML = presets[unit].map(p => `<button data-v="${p}" class="${p === v ? 'on' : ''}">${p}${p === 13.1 || p === 21.1 ? ' half' : ''}</button>`).join('');
+  renderOpts();
+}
+function setDist(v) {
+  v = Math.max(0.5, Math.min(50, Math.round(v * 10) / 10));
+  $('km').value = v;
+  store.set('dist_' + unit, v);
+  renderUnits();
+}
+$('km').value = store.get('dist_' + unit, unit === 'mi' ? 3 : 5);
+$('minus').onclick = () => setDist((parseFloat($('km').value) || 1) - 0.5);
+$('plus').onclick = () => setDist((parseFloat($('km').value) || 0) + 0.5);
+$('km').onchange = () => setDist(parseFloat($('km').value) || 1);
+$('presets').onclick = e => { const b = e.target.closest('button'); if (b) setDist(+b.dataset.v); };
+function switchUnit(u) {
+  if (u === unit) return;
+  const m = target();
+  unit = u; store.set('unit', u);
+  setDist(m / (u === 'mi' ? MI : 1000));
+  if (runMode) updateRun();
+}
+$('uMi').onclick = () => switchUnit('mi');
+$('uKm').onclick = () => switchUnit('km');
+
+// ---------- geolocation ----------
+function setStatus(t, err) { $('status').textContent = t; $('status').classList.toggle('err', !!err); }
+function onPos(p) {
+  const first = !me;
+  me = [p.coords.latitude, p.coords.longitude];
+  meMarker.setLatLng(me).addTo(map);
+  if (!customStart) { start = me; }
+  if (first) {
+    map.setView(me, 15);
+    store.set('lastView', me);
+    if (!routes.length) setStatus('Ready. Pick a distance and tap Generate loops.');
+  } else if (follow) {
+    map.panTo(me, { animate: true });
+  }
+  if (runMode) updateRun();
+}
+function onPosErr(e) {
+  if (me) return;
+  setStatus(e.code === 1
+    ? 'Location is blocked. Allow location for this site in your browser settings, or long-press the map to pick a start.'
+    : 'Could not get your location yet. You can long-press the map to pick a start.', true);
+}
+if ('geolocation' in navigator) {
+  navigator.geolocation.watchPosition(onPos, onPosErr, { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });
+} else {
+  setStatus('This browser has no location support. Long-press the map to pick a start.', true);
+}
+$('locate').onclick = () => {
+  follow = true;
+  $('locate').classList.add('on');
+  if (customStart && me) {
+    customStart = false; start = me; map.removeLayer(startMarker);
+    $('hint').textContent = 'Tip: long-press the map to start somewhere else.';
+  }
+  if (me) map.setView(me, Math.max(map.getZoom(), 15));
+  else setStatus('Still waiting for your location…');
+};
+
+// ---------- geometry ----------
+const R = 6371008.8, rad = d => d * Math.PI / 180, deg = r => r * 180 / Math.PI;
+function dest([lat, lng], dist, brg) {
+  const d = dist / R, b = rad(brg), p1 = rad(lat), l1 = rad(lng);
+  const p2 = Math.asin(Math.sin(p1) * Math.cos(d) + Math.cos(p1) * Math.sin(d) * Math.cos(b));
+  const l2 = l1 + Math.atan2(Math.sin(b) * Math.sin(d) * Math.cos(p1), Math.cos(d) - Math.sin(p1) * Math.sin(p2));
+  return [deg(p2), deg(l2)];
+}
+function hav(a, b) {
+  const dp = rad(b[0] - a[0]), dl = rad(b[1] - a[1]);
+  const h = Math.sin(dp / 2) ** 2 + Math.cos(rad(a[0])) * Math.cos(rad(b[0])) * Math.sin(dl / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+// Share of the route that is not run twice (1 = perfect loop, 0.5 = pure out-and-back)
+function uniqueShare(pts) {
+  const seen = new Map(); let total = 0, dup = 0;
+  const key = (a, b) => {
+    const k1 = a[0].toFixed(4) + ',' + a[1].toFixed(4), k2 = b[0].toFixed(4) + ',' + b[1].toFixed(4);
+    return k1 < k2 ? k1 + '|' + k2 : k2 + '|' + k1;
+  };
+  const segs = [];
+  for (let i = 1; i < pts.length; i++) {
+    const len = hav(pts[i - 1], pts[i]); total += len;
+    const k = key(pts[i - 1], pts[i]);
+    if (k.split('|')[0] === k.split('|')[1]) continue;
+    segs.push([k, len]); seen.set(k, (seen.get(k) || 0) + 1);
+  }
+  for (const [k, len] of segs) if (seen.get(k) > 1) dup += len / 2;
+  return total ? Math.max(0, 1 - dup / total) : 1;
+}
+
+// ---------- routing ----------
+async function routeVia(pts) {
+  const coords = pts.map(p => p[1].toFixed(6) + ',' + p[0].toFixed(6)).join(';');
+  const res = await fetch(ROUTER + coords + '?overview=full&geometries=geojson&continue_straight=false');
+  if (!res.ok) throw new Error('Routing server said ' + res.status);
+  const j = await res.json();
+  if (j.code !== 'Ok' || !j.routes?.length) throw new Error('No route found here');
+  const r = j.routes[0];
+  const line = r.geometry.coordinates.map(c => [c[1], c[0]]);
+  return { dist: r.distance, line, uniq: uniqueShare(line) };
+}
+// One loop: points on a circle that passes through the start, resized until the distance fits.
+async function makeLoop(s, goal, bearing, clockwise, nPts) {
+  let radius = goal / (2 * Math.PI * 1.3);
+  let best = null;
+  for (let tries = 0; tries < 4; tries++) {
+    const centre = dest(s, radius, bearing);
+    const back = (bearing + 180) % 360;
+    const pts = [s];
+    for (let k = 1; k <= nPts; k++) {
+      const a = back + (clockwise ? 1 : -1) * k * 360 / (nPts + 1);
+      pts.push(dest(centre, radius, a));
+    }
+    pts.push(s);
+    const r = await routeVia(pts);
+    r.err = Math.abs(r.dist - goal) / goal;
+    const score = r.err + (1 - r.uniq) * 0.6;
+    r.score = score;
+    if (!best || score < best.score) best = r;
+    if (r.err < 0.04) break;
+    radius *= Math.max(0.5, Math.min(2, goal / r.dist));
+  }
+  return best;
+}
+
+async function generate() {
+  if (!start) { setStatus('Waiting for your location. Or long-press the map to pick a start.', true); return; }
+  const goal = target();
+  if (goal < 500) { setStatus('Pick a distance of at least 0.5.', true); return; }
+  $('go').disabled = true; $('go').textContent = 'Building loops…';
+  routes = []; routeLayer.clearLayers(); renderOpts();
+  const base = Math.random() * 360;
+  const plans = [0, 120, 240].map((off, i) => ({ bearing: (base + off) % 360, cw: Math.random() < .5, n: goal > 6000 ? 4 : 3 }));
+  let done = 0;
+  setStatus('Building 3 loops… 0 of 3');
+  const results = [];
+  // Run one after another to be gentle on the free routing server.
+  for (const p of plans) {
+    try {
+      let r = await makeLoop(start, goal, p.bearing, p.cw, p.n);
+      if (r.uniq < 0.8) { // lots of doubling back: try the other direction once
+        const r2 = await makeLoop(start, goal, p.bearing + 30, !p.cw, p.n);
+        if (r2.score < r.score) r = r2;
+      }
+      results.push(r);
+    } catch (e) { console.warn(e); }
+    setStatus('Building 3 loops… ' + (++done) + ' of 3');
+  }
+  $('go').disabled = false; $('go').textContent = 'New loops';
+  if (!results.length) { setStatus('Could not make routes here. Check your connection, or try a different start or distance.', true); return; }
+  routes = results.sort((a, b) => a.score - b.score);
+  sel = 0;
+  drawRoutes(true);
+  setStatus(routes.length + ' loops ready. Tap one to pick it.');
+  store.set('last', { start, routes: routes.map(r => ({ dist: r.dist, uniq: r.uniq, line: r.line })) });
+}
+$('go').onclick = generate;
+
+// ---------- drawing ----------
+function drawRoutes(fit) {
+  routeLayer.clearLayers();
+  routes.forEach((r, i) => {
+    if (i === sel) return;
+    L.polyline(r.line, { color: COLORS[i], weight: 4, opacity: .45 }).on('click', () => pick(i)).addTo(routeLayer);
+  });
+  const r = routes[sel];
+  if (r) {
+    L.polyline(r.line, { color: '#fff', weight: 9, opacity: .9 }).addTo(routeLayer);
+    const pl = L.polyline(r.line, { color: COLORS[sel], weight: 5 }).addTo(routeLayer);
+    addArrows(r.line, COLORS[sel]);
+    if (fit) map.fitBounds(pl.getBounds(), { paddingTopLeft: [20, 80], paddingBottomRight: [20, $('sheet').offsetHeight + 20] });
+  }
+  if (start) startMarker.setLatLng(start).addTo(map);
+  renderOpts();
+}
+function addArrows(line, color) {
+  // small chevrons every ~800 m so you know which way to run
+  let acc = 0, next = 400;
+  for (let i = 1; i < line.length; i++) {
+    acc += hav(line[i - 1], line[i]);
+    if (acc >= next) {
+      const a = line[i - 1], b = line[i];
+      const ang = deg(Math.atan2(b[1] - a[1], (b[0] - a[0]) / Math.cos(rad(a[0])))) ;
+      L.marker(b, { interactive: false, icon: L.divIcon({ className: '', iconSize: [16, 16],
+        html: `<svg width="16" height="16" viewBox="0 0 16 16" style="transform:rotate(${ang}deg)"><path d="M3 11l5-6 5 6" fill="none" stroke="${color}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>` }) }).addTo(routeLayer);
+      next += 800;
+    }
+  }
+}
+function pick(i) { sel = i; drawRoutes(false); if (runMode) updateRun(); }
+function renderOpts() {
+  $('opts').innerHTML = routes.map((r, i) => `<button class="opt ${i === sel ? 'on' : ''}" data-i="${i}" style="--k:${COLORS[i]}"><i></i><b>${fmt(r.dist)} ${unit}</b><span>${Math.round(r.uniq * 100)}% loop</span></button>`).join('');
+  $('acts').classList.toggle('show', routes.length > 0);
+}
+$('opts').onclick = e => { const b = e.target.closest('.opt'); if (b) pick(+b.dataset.i); };
+
+// ---------- run mode ----------
+function updateRun() {
+  const r = routes[sel]; if (!r || !me) { $('runLeft').textContent = '–'; $('runSub').textContent = 'waiting for GPS'; return; }
+  // nearest point on the route, searched forward from last progress so loops don't confuse it
+  let bestI = r.prog || 0, bestD = Infinity;
+  const from = r.prog || 0, to = Math.min(r.line.length, from + 400);
+  for (let i = from; i < to; i++) { const d = hav(me, r.line[i]); if (d < bestD) { bestD = d; bestI = i; } }
+  if (bestD > 60) for (let i = 0; i < r.line.length; i++) { const d = hav(me, r.line[i]); if (d < bestD) { bestD = d; bestI = i; } }
+  r.prog = bestI;
+  let left = 0; for (let i = bestI + 1; i < r.line.length; i++) left += hav(r.line[i - 1], r.line[i]);
+  $('runLeft').textContent = fmt(left, 2) + ' ' + unit;
+  $('runSub').textContent = bestD > 60 ? 'off route by ' + Math.round(bestD) + ' m' : 'to go';
+}
+$('runBtn').onclick = () => {
+  runMode = !runMode;
+  $('runBtn').classList.toggle('on', runMode);
+  $('runBtn').textContent = runMode ? 'Stop run mode' : 'Start run mode';
+  $('run').classList.toggle('show', runMode);
+  if (runMode) {
+    routes[sel].prog = 0; follow = true; $('locate').classList.add('on');
+    if (me) map.setView(me, 17);
+    updateRun();
+    try { navigator.wakeLock?.request('screen').then(l => window._wl = l).catch(() => {}); } catch {}
+  } else { try { window._wl?.release(); } catch {} }
+};
+
+// ---------- export ----------
+$('gpx').onclick = () => {
+  const r = routes[sel]; if (!r) return;
+  const name = `Loop ${fmt(r.dist)} ${unit}`;
+  const gpx = `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Loop Runner" xmlns="http://www.topografix.com/GPX/1/1">\n<trk><name>${name}</name><trkseg>\n` +
+    r.line.map(p => `<trkpt lat="${p[0].toFixed(6)}" lon="${p[1].toFixed(6)}"/>`).join('\n') + `\n</trkseg></trk>\n</gpx>`;
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([gpx], { type: 'application/gpx+xml' }));
+  a.download = name.replace(/\s+/g, '-') + '.gpx';
+  document.body.appendChild(a); a.click(); a.remove();
+};
+$('open').onclick = () => {
+  // Google Maps walking directions through a few points of the loop
+  const r = routes[sel]; if (!r) return;
+  const n = r.line.length, pick = [0.2, 0.4, 0.6, 0.8].map(f => r.line[Math.floor(f * (n - 1))]);
+  const s = r.line[0].map(v => v.toFixed(6)).join(',');
+  const url = `https://www.google.com/maps/dir/?api=1&travelmode=walking&origin=${s}&destination=${s}&waypoints=${pick.map(p => p[0].toFixed(6) + ',' + p[1].toFixed(6)).join('|')}`;
+  window.open(url, '_blank');
+};
+
+renderUnits();
+// restore last routes so the app opens where you left off
+const last = store.get('last');
+if (last?.routes?.length) {
+  routes = last.routes; start = last.start; sel = 0;
+  drawRoutes(true);
+  setStatus('Showing your last loops. Tap New loops for fresh ones.');
+  $('go').textContent = 'New loops';
+}
+}
+</script>
+</body>
+</html>
