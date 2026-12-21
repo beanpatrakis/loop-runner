@@ -634,13 +634,13 @@ async function makeRoute(s, goal, plan) {
   else if (via) size = Math.max(0, goal / 2 / 1.2 - hav(s, via.p));
   else size = goal / 2 / 1.25;
   let best = null;
-  for (let tries = 0; tries < 5; tries++) {
+  for (let tries = 0; tries < 4; tries++) {
     const r = await routeVia(waypoints(s, plan, size));
     if (kind === 'loop') cutSpurs(r); // the size then grows to make up the distance
     r.err = Math.abs(r.dist - goal) / goal;
     r.base = r.err * 2 + (kind === 'loop' ? (1 - r.uniq) * 0.8 : 0);
     if (!best || r.base < best.base) best = r;
-    if (r.err < 0.04) break;
+    if (r.err < 0.05) break;
     if (kind === 'oab' && via) {
       size = Math.max(0, size + (goal - r.dist) / 2 / 1.1);
       if (size === 0 && r.dist > goal) break; // the place itself is already far enough
@@ -689,11 +689,16 @@ async function generate() {
   const plans = makePlans(goal, kind);
   let done = 0; const results = [];
   setStatus(`Trying ${plans.length} routes… 0 of ${plans.length}`);
-  for (const p of plans) { // one at a time, to be kind to the free server
-    try { results.push(await makeRoute(start, goal, p)); } catch (e) { console.warn(e); }
-    setStatus(`Trying ${plans.length} routes… ${++done} of ${plans.length}`);
-    if (gen !== genId) return;
-  }
+  const queue = plans.slice();
+  const worker = async () => { // two at a time: quicker, still gentle on the free server
+    while (queue.length && gen === genId) {
+      const p = queue.shift();
+      try { results.push(await makeRoute(start, goal, p)); } catch (e) { console.warn(e); }
+      setStatus(`Trying ${plans.length} routes… ${++done} of ${plans.length}`);
+    }
+  };
+  await Promise.all([worker(), worker()]);
+  if (gen !== genId) return;
   $('go').disabled = false; $('go').textContent = 'New routes';
   if (!results.length) { setStatus('Could not make routes here. Check your connection, or try a different start or distance.', true); return; }
   results.sort((a, b) => finalScore(a) - finalScore(b));
@@ -1020,6 +1025,7 @@ $('share').onclick = e => { if (e.target === $('share')) $('share').hidden = tru
 
 $('gpx').onclick = () => { const f = gpxFile(); if (f) { download(f); $('help').classList.add('show'); } };
 
+window.loopRunner = { map, get routes() { return routes; } }; // handy for checking things in the browser console
 renderControls();
 getProfile().catch(() => {}); // get the routing profile ready early
 const shared = readLink();
