@@ -571,6 +571,19 @@ async function routeVia(pts) {
   }
   return osrmVia(pts);
 }
+// Remove dead-end spikes: wherever the route runs out along a street and comes straight
+// back the same way (usually to touch a waypoint that sat on a side street), cut it off.
+function cutSpurs(r) {
+  const out = [];
+  for (const p of r.line) {
+    while (out.length >= 2 && hav(p, out[out.length - 2]) < 8) out.pop(); // turned back on itself
+    if (!out.length || hav(p, out[out.length - 1]) > 0.5) out.push(p);
+  }
+  if (out.length < 4 || out.length === r.line.length) return;
+  let dist = 0; for (let i = 1; i < out.length; i++) dist += hav(out[i - 1], out[i]);
+  if (r.lightPts) { r.lightPts = r.lightPts.filter(s => out.some(p => hav(p, s) < 25)); r.lights = r.lightPts.length; }
+  r.line = out; r.dist = dist; r.uniq = uniqueShare(out);
+}
 // Waypoints for one attempt at a given size
 function waypoints(s, plan, size) {
   const { kind, via } = plan;
@@ -615,6 +628,7 @@ async function makeRoute(s, goal, plan) {
   let best = null;
   for (let tries = 0; tries < 5; tries++) {
     const r = await routeVia(waypoints(s, plan, size));
+    if (kind === 'loop') cutSpurs(r); // the size then grows to make up the distance
     r.err = Math.abs(r.dist - goal) / goal;
     r.base = r.err * 2 + (kind === 'loop' ? (1 - r.uniq) * 0.8 : 0);
     if (!best || r.base < best.base) best = r;
