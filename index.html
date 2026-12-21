@@ -537,6 +537,14 @@ async function brouterVia(pts, retry = true) {
   const line = f.geometry.coordinates.map(c => [c[1], c[0]]);
   const msgs = pr.messages, h = msgs[0];
   const iD = h.indexOf('Distance'), iW = h.indexOf('WayTags'), iN = h.indexOf('NodeTags'), iX = h.indexOf('Longitude'), iY = h.indexOf('Latitude');
+  // which points are on a street (vs a sidewalk, path or trail), so the map can draw them on the sidewalk side
+  const OFF_STREET = /highway=(footway|path|cycleway|pedestrian|steps|track|bridleway)/;
+  const rows = msgs.slice(1).map(m => [+m[iY] / 1e6, +m[iX] / 1e6, !OFF_STREET.test(m[iW])]);
+  const road = []; let j = 0;
+  for (const p of line) {
+    road.push(rows[j] ? (rows[j][2] ? 1 : 0) : 0);
+    if (rows[j] && hav(p, rows[j]) < 1.5 && j < rows.length - 1) j++;
+  }
   let total = 0, busy = 0; const lightPts = [];
   for (const m of msgs.slice(1)) {
     const d = +m[iD]; total += d;
@@ -544,7 +552,7 @@ async function brouterVia(pts, retry = true) {
     if (/traffic_signals/.test(m[iN])) lightPts.push([+m[iY] / 1e6, +m[iX] / 1e6]);
   }
   const dist = +pr['track-length'];
-  return { dist, line, uniq: uniqueShare(line), busy: total ? busy / total : 0, lights: lightPts.length, lightPts, climb: +pr['filtered ascend'] || 0 };
+  return { dist, line, road, uniq: uniqueShare(line), busy: total ? busy / total : 0, lights: lightPts.length, lightPts, climb: +pr['filtered ascend'] || 0 };
 }
 async function osrmVia(pts) {
   const coords = pts.map(p => p[1].toFixed(6) + ',' + p[0].toFixed(6)).join(';');
@@ -574,15 +582,15 @@ async function routeVia(pts) {
 // Remove dead-end spikes: wherever the route runs out along a street and comes straight
 // back the same way (usually to touch a waypoint that sat on a side street), cut it off.
 function cutSpurs(r) {
-  const out = [];
-  for (const p of r.line) {
-    while (out.length >= 2 && hav(p, out[out.length - 2]) < 8) out.pop(); // turned back on itself
-    if (!out.length || hav(p, out[out.length - 1]) > 0.5) out.push(p);
-  }
+  const out = [], fl = [];
+  r.line.forEach((p, i) => {
+    while (out.length >= 2 && hav(p, out[out.length - 2]) < 8) { out.pop(); fl.pop(); } // turned back on itself
+    if (!out.length || hav(p, out[out.length - 1]) > 0.5) { out.push(p); fl.push(r.road ? r.road[i] : 0); }
+  });
   if (out.length < 4 || out.length === r.line.length) return;
   let dist = 0; for (let i = 1; i < out.length; i++) dist += hav(out[i - 1], out[i]);
   if (r.lightPts) { r.lightPts = r.lightPts.filter(s => out.some(p => hav(p, s) < 25)); r.lights = r.lightPts.length; }
-  r.line = out; r.dist = dist; r.uniq = uniqueShare(out);
+  r.line = out; r.dist = dist; r.uniq = uniqueShare(out); if (r.road) r.road = fl;
 }
 // Waypoints for one attempt at a given size
 function waypoints(s, plan, size) {
@@ -703,10 +711,33 @@ async function generate() {
   routes = out.slice(0, 3); sel = 0;
   compact(true);
   drawRoutes(true);
-  store.set('last', { start, routes: routes.map(r => ({ dist: r.dist, uniq: r.uniq, line: r.line, kind: r.kind, via: r.via, busy: r.busy, busyRef: r.busyRef, lights: r.lights, lightPts: r.lightPts, climb: r.climb })) });
+  store.set('last', { start, routes: routes.map(r => ({ dist: r.dist, uniq: r.uniq, line: r.line, road: r.road, kind: r.kind, via: r.via, busy: r.busy, busyRef: r.busyRef, lights: r.lights, lightPts: r.lightPts, climb: r.climb })) });
   setStatus(`${routes.length} routes ready. The blue one is the best match; tap a light-blue one to switch.`);
 }
 $('go').onclick = generate;
+
+// Street stretches are drawn on the sidewalk to the runner's right (about 7 m off the centre line).
+// Mapped sidewalks and paths are drawn where they are.
+function sidewalkLine(r) {
+  if (r.disp) return r.disp;
+  const L0 = r.line, road = r.road;
+  if (!road || road.length !== L0.length) return (r.disp = L0);
+  const k = Math.cos(rad(L0[0][0])) * 111320, m = 110540, OFF = 7;
+  const xy = L0.map(p => [p[1] * k, p[0] * m]);
+  const unit = (a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy); return l ? [dx / l, dy / l] : null; };
+  r.disp = L0.map((p, i) => {
+    const onRoad = road[i] || road[i + 1];
+    if (!onRoad || i === 0 || i === L0.length - 1) return p;
+    const u1 = unit(xy[i - 1], xy[i]), u2 = unit(xy[i], xy[i + 1]);
+    if (!u1 || !u2) return p;
+    let nx = u1[1] + u2[1], ny = -u1[0] - u2[0]; // right-hand normals, averaged at corners
+    const nl = Math.hypot(nx, ny); if (nl < 0.3) return p; // hairpin: leave it
+    const scale = Math.min(2, 2 / nl) * OFF / 1; // keep the same gap through corners
+    nx = nx / nl * scale; ny = ny / nl * scale;
+    return [(xy[i][1] + ny) / m, (xy[i][0] + nx) / k];
+  });
+  return r.disp;
+}
 
 // ---------- drawing (main route solid blue, alternates light blue) ----------
 function midPoint(line, f) {
@@ -718,17 +749,17 @@ function drawRoutes(fit) {
   routeLayer.clearLayers();
   routes.forEach((r, i) => {
     if (i === sel) return;
-    const pl = L.polyline(r.line, { color: ALT, weight: 7, opacity: .55 }).on('click', () => pick(i)).addTo(routeLayer);
-    L.polyline(r.line, { color: '#000', weight: 22, opacity: 0 }).on('click', () => pick(i)).addTo(routeLayer); // easier to tap
+    const pl = L.polyline(sidewalkLine(r), { color: ALT, weight: 7, opacity: .55 }).on('click', () => pick(i)).addTo(routeLayer);
+    L.polyline(sidewalkLine(r), { color: '#000', weight: 22, opacity: 0 }).on('click', () => pick(i)).addTo(routeLayer); // easier to tap
     L.tooltip({ permanent: true, direction: 'center', className: 'eta', interactive: true })
       .setLatLng(midPoint(r.line, 0.3 + i * 0.15)).setContent(eta(r.dist)).addTo(routeLayer)
       .getElement()?.addEventListener('click', () => pick(i));
   });
   const r = routes[sel];
   if (r) {
-    L.polyline(r.line, { color: '#0b57d0', weight: 10, opacity: 1 }).addTo(routeLayer);
-    const pl = L.polyline(r.line, { color: MAIN, weight: 6 }).addTo(routeLayer);
-    addArrows(r.line);
+    L.polyline(sidewalkLine(r), { color: '#0b57d0', weight: 10, opacity: 1 }).addTo(routeLayer);
+    const pl = L.polyline(sidewalkLine(r), { color: MAIN, weight: 6 }).addTo(routeLayer);
+    addArrows(sidewalkLine(r));
     for (const s of r.lightPts || []) L.marker(s, { interactive: false, icon: L.divIcon({ className: '', html: '<div class="light"></div>', iconSize: [12, 12] }) }).addTo(routeLayer);
     if (r.via?.p) L.marker(r.via.p, { icon: L.divIcon({ className: '', html: '<div class="parkpin"></div>', iconSize: [26, 26], iconAnchor: [13, 26] }) })
       .bindTooltip(esc(r.via.name), { permanent: true, direction: 'top', offset: [0, -24], className: 'parkname' }).addTo(routeLayer);
@@ -825,7 +856,7 @@ function load3d() {
   return lib3d;
 }
 const toLngLat = p => [p[1], p[0]];
-function routeGeo(r) { return { type: 'Feature', geometry: { type: 'LineString', coordinates: r.line.map(toLngLat) } }; }
+function routeGeo(r) { return { type: 'Feature', geometry: { type: 'LineString', coordinates: sidewalkLine(r).map(toLngLat) } }; }
 async function open3d() {
   const r = routes[sel]; if (!r) { $('d3Sw').checked = false; return; }
   $('v3d').hidden = false; $('d3Sw').checked = true;
