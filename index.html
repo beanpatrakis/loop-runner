@@ -52,7 +52,10 @@ button:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:3px so
 .fab.on{background:var(--acc)}
 .fab.on svg{stroke:#fff}
 #sheet{position:fixed;left:0;right:0;bottom:0;z-index:600;background:var(--bg);border-radius:18px 18px 0 0;padding:8px 16px calc(env(safe-area-inset-bottom) + 14px);box-shadow:0 -2px 18px #00000026;max-width:640px;margin:0 auto;max-height:80vh;overflow-y:auto}
-.grab{width:36px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 10px;cursor:pointer}
+.grab{height:26px;margin:-8px -16px 4px;cursor:grab;touch-action:none;display:flex;align-items:center;justify-content:center;-webkit-user-select:none;user-select:none}
+.grab::after{content:"";width:40px;height:5px;border-radius:3px;background:var(--line)}
+#sheet{transition:transform .28s cubic-bezier(.2,.8,.2,1)}
+#sheet.min{transform:translateY(calc(100% - 30px - env(safe-area-inset-bottom)));overflow:hidden}
 .row{display:flex;gap:8px;align-items:center;justify-content:space-between}
 .seg{display:flex;background:var(--panel);border-radius:999px;padding:3px}
 .seg button{padding:0 14px;height:36px;border-radius:999px;background:transparent;color:var(--mute);font-weight:600;font-size:14px}
@@ -164,7 +167,7 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 </div></div>
 
 <section id="sheet">
-  <div class="grab" id="grab"></div>
+  <div class="grab" id="grab" role="button" tabindex="0" aria-label="Drag to show more map or more options"></div>
   <div class="ctl">
   <div class="row">
     <div class="seg" role="group" aria-label="Route type">
@@ -787,9 +790,51 @@ function addArrows(line) {
   }
 }
 function pick(i) { sel = i; drawRoutes(false); open3d.place?.(); document.querySelector(`.opt[data-i="${i}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' }); }
-function compact(on) { $('sheet').classList.toggle('compact', on); }
+function compact(on) { $('sheet').classList.remove('min'); $('sheet').classList.toggle('compact', on); }
 $('edit').onclick = () => compact(false);
-$('grab').onclick = () => routes.length && compact(!$('sheet').classList.contains('compact'));
+// Bottom sheet: drag the grab bar down for more map, up for more options.
+function sheetDown() {
+  const sh = $('sheet');
+  if (routes.length && !sh.classList.contains('compact')) compact(true);
+  else sh.classList.add('min');
+}
+function sheetUp() {
+  const sh = $('sheet');
+  if (sh.classList.contains('min')) sh.classList.remove('min');
+  else if (sh.classList.contains('compact')) compact(false);
+}
+(() => {
+  const sh = $('sheet'), g = $('grab'), PEEK = 30;
+  let d = null;
+  g.addEventListener('pointerdown', e => {
+    const min = sh.classList.contains('min');
+    d = { y: e.clientY, t: e.timeStamp, dy: 0, min, h: sh.offsetHeight };
+    sh.style.transition = 'none';
+    g.setPointerCapture(e.pointerId);
+  });
+  g.addEventListener('pointermove', e => {
+    if (!d) return;
+    d.dy = e.clientY - d.y;
+    const base = d.min ? d.h - PEEK : 0;
+    sh.style.transform = `translateY(${Math.max(0, Math.min(d.h - PEEK, base + d.dy))}px)`;
+  });
+  const end = e => {
+    if (!d) return;
+    const { dy, t, min } = d; d = null;
+    sh.style.transition = ''; sh.style.transform = '';
+    const fast = Math.abs(dy) / Math.max(1, e.timeStamp - t) > 0.4;
+    if (Math.abs(dy) < 6) {                     // a tap toggles
+      if (min) sheetUp(); else if (routes.length && !sh.classList.contains('compact')) compact(true); else if (routes.length) compact(false); else sheetDown();
+    } else if (dy > 50 || (fast && dy > 0)) sheetDown();
+    else if (dy < -50 || (fast && dy < 0)) sheetUp();
+  };
+  g.addEventListener('pointerup', end);
+  g.addEventListener('pointercancel', end);
+  g.addEventListener('keydown', e => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); sheetDown(); }
+    if (e.key === 'ArrowUp' || e.key === 'Enter' || e.key === ' ') { e.preventDefault(); sheetUp(); }
+  });
+})();
 function detail(r) {
   const bits = [];
   const busy = r.busy ?? r.busyRef;
