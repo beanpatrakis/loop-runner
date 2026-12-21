@@ -22,10 +22,19 @@ body{background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-ui,sans-s
 #map{position:fixed;inset:0;background:#eef0f2}
 .leaflet-control-attribution{font-size:11px}
 .muted .leaflet-tile-pane{filter:saturate(.45) contrast(.92) brightness(1.05)}
-.tbtn{height:36px;padding:0 12px;border-radius:999px;background:var(--panel);font-weight:700;font-size:13px}
-.tbtn.first{margin-left:auto}
+.sw{display:flex;align-items:center;gap:6px;font-weight:700;font-size:13px;cursor:pointer;user-select:none;min-height:44px}
+.sw.first{margin-left:auto}
+.sw[hidden]{display:none}
+.sw input{position:absolute;opacity:0;width:1px;height:1px}
+.sw i{position:relative;width:40px;height:24px;border-radius:12px;background:#c9c9d1;transition:background .15s;flex:none}
+.sw i::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 2px #0004;transition:transform .15s}
+.sw input:checked+i{background:var(--acc)}
+.sw input:checked+i::after{transform:translateX(16px)}
+.sw input:focus-visible+i{outline:3px solid var(--acc);outline-offset:2px}
+.top{z-index:950!important}
+@media(max-width:420px){.brand span{display:none}.top{gap:10px!important}}
 .fab{margin-left:0!important}
-#v3d{position:fixed;inset:0;z-index:900;background:#0b0e10}
+#v3d{position:fixed;inset:0;top:var(--topH,56px);z-index:900;background:#0b0e10}
 #v3d[hidden]{display:none}
 #map3d{position:absolute;inset:0}
 .v3bar{position:absolute;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 64px);display:flex;gap:8px;max-width:520px;margin:0 auto}
@@ -137,14 +146,14 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 
 <div class="top">
   <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M7 22c0-8 5-14 12-14 5 0 7 3 7 7 0 6-6 10-12 10" fill="none" stroke="#f2541b" stroke-width="4" stroke-linecap="round"/><circle cx="7" cy="23" r="3.5" fill="#1f1f24"/></svg><span>Loop<b>Runner</b></span></div>
-  <button class="tbtn first" id="layerBtn" aria-label="Switch map style">Map</button>
-  <button class="tbtn" id="btn3d" aria-label="Show route in 3D" hidden>3D</button>
+  <label class="sw first"><input type="checkbox" id="satSw" role="switch"><i></i>Satellite</label>
+  <label class="sw" id="sw3d" hidden><input type="checkbox" id="d3Sw" role="switch"><i></i>3D</label>
   <button class="fab" id="locate" aria-label="Center on my location">
     <svg viewBox="0 0 24 24" fill="none" stroke="#1f1f24" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
   </button>
 </div>
 
-<div id="v3d" hidden><div id="map3d"></div><div id="v3msg"></div><div class="v3bar"><button id="fly">Fly the route</button><button id="close3d">Back to 2D</button></div></div>
+<div id="v3d" hidden><div id="map3d"></div><div id="v3msg"></div><div class="v3bar"><button id="fly">Fly the route</button></div></div>
 
 <div id="share" hidden><div class="card" role="dialog" aria-labelledby="shareTitle">
   <h2 id="shareTitle">Send to your phone</h2>
@@ -240,10 +249,13 @@ function setBase(b) {
   for (const k in baseLayers) if (k !== b) map.removeLayer(baseLayers[k]);
   baseLayers[b].addTo(map);
   map.getContainer().classList.toggle('muted', b === 'map');
-  $('layerBtn').textContent = b === 'sat' ? 'Map' : 'Satellite';
+  $('satSw').checked = b === 'sat';
+  try { // the 3D map follows the same switch (it may not exist yet)
+    if (map3d?.getLayer('sat')) { map3d.setLayoutProperty('sat', 'visibility', b === 'sat' ? 'visible' : 'none'); map3d.setLayoutProperty('street', 'visibility', b === 'sat' ? 'none' : 'visible'); }
+  } catch {}
 }
 setBase(base);
-$('layerBtn').onclick = () => setBase(base === 'sat' ? 'map' : 'sat');
+$('satSw').onchange = e => setBase(e.target.checked ? 'sat' : 'map');
 const meMarker = L.marker([0, 0], { icon: L.divIcon({ className: '', html: '<div class="me"></div>', iconSize: [18, 18] }), interactive: false, zIndexOffset: 1000 });
 const startMarker = L.marker([0, 0], { icon: L.divIcon({ className: '', html: '<div class="startpin"></div>', iconSize: [22, 22] }), interactive: false, zIndexOffset: 900 });
 const routeLayer = L.layerGroup().addTo(map);
@@ -743,7 +755,7 @@ function renderOpts() {
     <div class="stats"><div><span>Distance</span><b>${fmt(r.dist)}<small>${unit}</small></b></div><div><span>Est. time</span><b>${clock(r.dist)}</b></div>${r.lights != null ? `<div><span>Stoplights</span><b>${r.lights}</b></div>` : ''}</div>
     <span class="sub">${detail(r)}</span></div></div>`).join('');
   $('acts').classList.toggle('show', routes.length > 0);
-  $('btn3d').hidden = !routes.length;
+  $('sw3d').hidden = !routes.length;
 }
 $('opts').onclick = e => {
   const b = e.target.closest('[data-been]');
@@ -801,8 +813,8 @@ function load3d() {
 const toLngLat = p => [p[1], p[0]];
 function routeGeo(r) { return { type: 'Feature', geometry: { type: 'LineString', coordinates: r.line.map(toLngLat) } }; }
 async function open3d() {
-  const r = routes[sel]; if (!r) return;
-  $('v3d').hidden = false;
+  const r = routes[sel]; if (!r) { $('d3Sw').checked = false; return; }
+  $('v3d').hidden = false; $('d3Sw').checked = true;
   $('v3msg').textContent = 'Loading 3D…';
   let gl;
   try { gl = await load3d(); } catch { $('v3msg').textContent = 'Could not load 3D. Check your connection and try again.'; return; }
@@ -822,11 +834,13 @@ async function open3d() {
       version: 8,
       sources: {
         sat: { type: 'raster', tiles: [SAT_URL], tileSize: 256, maxzoom: 19, attribution: 'Imagery &copy; Esri, Maxar, Earthstar Geographics' },
+        street: { type: 'raster', tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], tileSize: 256, maxzoom: 19, attribution: '&copy; OpenStreetMap contributors' },
         dem: { type: 'raster-dem', tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'], encoding: 'terrarium', tileSize: 256, maxzoom: 15, attribution: 'Terrain: Mapzen / AWS Open Data' },
         route: { type: 'geojson', data: routeGeo(r) }
       },
       layers: [
-        { id: 'sat', type: 'raster', source: 'sat' },
+        { id: 'sat', type: 'raster', source: 'sat', layout: { visibility: base === 'sat' ? 'visible' : 'none' } },
+        { id: 'street', type: 'raster', source: 'street', layout: { visibility: base === 'sat' ? 'none' : 'visible' } },
         { id: 'casing', type: 'line', source: 'route', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#fff', 'line-width': 9 } },
         { id: 'line', type: 'line', source: 'route', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': MAIN, 'line-width': 5 } }
       ],
@@ -868,9 +882,13 @@ function fly() {
   };
   flyRaf = requestAnimationFrame(step);
 }
-$('btn3d').onclick = open3d;
+function close3d() { stopFly(); $('v3d').hidden = true; $('d3Sw').checked = false; }
+$('d3Sw').onchange = e => {
+  document.documentElement.style.setProperty('--topH', document.querySelector('.top').offsetHeight + 'px');
+  if (e.target.checked) open3d(); else close3d();
+};
 $('fly').onclick = fly;
-$('close3d').onclick = () => { stopFly(); $('v3d').hidden = true; };
+
 
 // ---------- send a route to your phone (QR code or link) ----------
 // The whole route travels inside the link (#r=…), so no account or server is needed.
