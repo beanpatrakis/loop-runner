@@ -798,6 +798,20 @@ function addArrows(line) {
 function pick(i) { sel = i; updPeek(); drawRoutes(false); open3d.place?.(); document.querySelector(`.opt[data-i="${i}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' }); }
 function compact(on) { $('sheet').classList.remove('min'); $('sheet').classList.toggle('compact', on); }
 $('edit').onclick = () => compact(false);
+// Self-update: phones (especially home-screen apps) keep an old copy around.
+// version.txt is bumped on every release; if it changed, load the new page.
+const BUILD = '1797867851';
+async function checkUpdate() {
+  try {
+    const v = (await (await fetch('version.txt?t=' + Date.now(), { cache: 'no-store' })).text()).trim();
+    if (v && v !== BUILD && sessionStorage.getItem('lr_upd') !== v) {
+      sessionStorage.setItem('lr_upd', v);
+      location.replace(location.pathname + '?v=' + v + location.hash);
+    }
+  } catch {}
+}
+checkUpdate();
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(); });
 // Bottom sheet: drag the grab bar down for more map, up for more options.
 function updPeek() {
   const r = routes[sel], sh = $('sheet');
