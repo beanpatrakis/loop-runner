@@ -5,12 +5,14 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Loop Runner</title>
 <meta name="description" content="Free running route generator. Pick a distance and get fresh loop or out-and-back routes on quieter streets, through nearby parks and landmarks, from wherever you are.">
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#242527">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="color-scheme" content="dark">
 <script>
 // Self-update: phones (especially home-screen apps) keep an old copy around.
 // version.txt is bumped on every release; if it changed, load the new page.
-const BUILD = '1797867972';
+const BUILD = '1798003618';
 async function checkUpdate() {
   try {
     const v = (await (await fetch('version.txt?t=' + Date.now(), { cache: 'no-store' })).text()).trim();
@@ -25,155 +27,170 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) chec
 </script>
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Loop Runner">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2311171c'/%3E%3Cpath d='M18 40c0-12 8-22 18-22 7 0 10 5 10 10 0 9-9 16-18 16' fill='none' stroke='%23ff5a1f' stroke-width='6' stroke-linecap='round'/%3E%3Ccircle cx='18' cy='42' r='5' fill='%23fff'/%3E%3C/svg%3E">
-<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%2311171c'/%3E%3Cpath d='M18 40c0-12 8-22 18-22 7 0 10 5 10 10 0 9-9 16-18 16' fill='none' stroke='%23ff5a1f' stroke-width='6' stroke-linecap='round'/%3E%3Ccircle cx='18' cy='42' r='5' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23242527'/%3E%3Cpath d='M18 40c0-12 8-22 18-22 7 0 10 5 10 10 0 9-9 16-18 16' fill='none' stroke='%23ec6a3a' stroke-width='6' stroke-linecap='round'/%3E%3Ccircle cx='18' cy='42' r='5' fill='%23ecedee'/%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%23242527'/%3E%3Cpath d='M18 40c0-12 8-22 18-22 7 0 10 5 10 10 0 9-9 16-18 16' fill='none' stroke='%23ec6a3a' stroke-width='6' stroke-linecap='round'/%3E%3Ccircle cx='18' cy='42' r='5' fill='%23ecedee'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,500;0,600;0,700;0,800;1,800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <style>
-:root{--bg:#fff;--panel:#f2f2f4;--line:#e2e2e6;--ink:#1f1f24;--mute:#6b6b76;--acc:#f2541b;--acc2:#d9420c;--b:#1a73e8;--b2:#8ab4f8;--park:#2e9e5b}
+:root{color-scheme:dark;--deep:#18191a;--bg:#242527;--panel:#323437;--high:#4b4e52;--line:#ffffff17;--ink:#ecedee;--mute:#a9abaf;--metal:#dfe0e2;--metal2:#c6c8cb;--on:#1b1c1d;--acc:#ec6a3a;--b:#1a73e8;--b2:#8ab4f8;--park:#2e7d4f;--ease:cubic-bezier(.22,1,.36,1)}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%;margin:0}
 body{background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent;font-variant-numeric:tabular-nums}
-#map{position:fixed;inset:0;background:#eef0f2}
-.leaflet-control-attribution{font-size:11px}
-.muted .leaflet-tile-pane{filter:saturate(.45) contrast(.92) brightness(1.05)}
-.sw{display:flex;align-items:center;gap:6px;font-weight:700;font-size:13px;cursor:pointer;user-select:none;min-height:44px}
+#map{position:fixed;inset:0;background:var(--deep)}
+#map .leaflet-control-attribution{font-size:11px;background:#242527cc;color:var(--mute)}
+#map .leaflet-control-attribution a{color:var(--ink)}
+.muted .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) saturate(.35) brightness(1.15) contrast(.82)}
+.sw{display:flex;align-items:center;gap:8px;font-weight:500;font-size:14px;cursor:pointer;user-select:none;min-height:44px}
 .sw.first{margin-left:auto}
 .sw[hidden]{display:none}
 .sw input{position:absolute;opacity:0;width:1px;height:1px}
-.sw i{position:relative;width:40px;height:24px;border-radius:12px;background:#c9c9d1;transition:background .15s;flex:none}
-.sw i::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 2px #0004;transition:transform .15s}
-.sw input:checked+i{background:var(--acc)}
-.sw input:checked+i::after{transform:translateX(16px)}
-.sw input:focus-visible+i{outline:3px solid var(--acc);outline-offset:2px}
+.sw i{position:relative;width:40px;height:24px;border-radius:12px;background:var(--high);transition:background-color .15s var(--ease);flex:none}
+.sw i::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:var(--mute);transition:transform .15s var(--ease)}
+.sw input:checked+i{background:var(--metal)}
+.sw input:checked+i::after{background:var(--on);transform:translateX(16px)}
+.sw input:focus-visible+i{outline:2px solid var(--ink);outline-offset:2px}
 .top{z-index:950!important}
-@media(max-width:420px){.brand span{display:none}.top{gap:10px!important}}
+@media(max-width:420px){.brand span{display:none}.top{gap:12px!important}}
 .fab{margin-left:0!important}
-#v3d{position:fixed;inset:0;top:var(--topH,56px);z-index:900;background:#0b0e10}
+#v3d{position:fixed;inset:0;top:var(--topH,56px);z-index:900;background:var(--deep)}
 #v3d[hidden]{display:none}
 #map3d{position:absolute;inset:0}
 .v3bar{position:absolute;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 64px);display:flex;gap:8px;max-width:520px;margin:0 auto}
-.v3bar button{flex:1;height:48px;border-radius:999px;font-weight:700;font-size:15px;background:#fff;color:var(--ink);box-shadow:0 2px 10px #0006}
-.v3bar #fly{background:var(--acc);color:#fff}
-#v3msg{position:absolute;top:calc(env(safe-area-inset-top) + 12px);left:12px;right:60px;color:#fff;font-size:13px;font-weight:600;text-shadow:0 1px 3px #000}
+.v3bar button{flex:1;height:48px;border-radius:10px;font-weight:600;font-size:16px;background:var(--metal);color:var(--on);box-shadow:0 2px 8px #0006}
+#v3msg{position:absolute;top:calc(env(safe-area-inset-top) + 12px);left:12px;right:60px;color:#fff;font-size:14px;font-weight:500;text-shadow:0 1px 3px #000}
 button{font:inherit;color:inherit;border:0;cursor:pointer}
-button:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
-.top{position:fixed;top:0;left:0;right:0;padding:calc(env(safe-area-inset-top) + 8px) 12px 8px;display:flex;gap:8px;align-items:center;z-index:500;background:#fff;box-shadow:0 1px 0 var(--line),0 2px 8px #0000000d}
-.brand{font:800 21px/1 Inter,sans-serif;letter-spacing:-.4px;font-style:italic;display:flex;align-items:center;gap:8px}
+button:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.top{position:fixed;top:0;left:0;right:0;padding:calc(env(safe-area-inset-top) + 8px) 16px 8px;display:flex;gap:16px;align-items:center;z-index:500;background:var(--bg);box-shadow:0 1px 0 var(--line)}
+.brand{font:600 18px/1 Inter,sans-serif;display:flex;align-items:center;gap:8px}
 .brand svg{width:26px;height:26px}
-.brand b{color:var(--acc)}
-.fab{margin-left:auto;width:40px;height:40px;border-radius:50%;background:var(--panel);display:grid;place-items:center}
-.fab svg{width:22px;height:22px}
-.fab.on{background:var(--acc)}
-.fab.on svg{stroke:#fff}
-#sheet{position:fixed;left:0;right:0;bottom:0;z-index:600;background:var(--bg);border-radius:18px 18px 0 0;padding:8px 16px calc(env(safe-area-inset-bottom) + 14px);box-shadow:0 -2px 18px #00000026;max-width:640px;margin:0 auto;max-height:80vh;overflow-y:auto}
-.grab{height:26px;margin:-8px -16px 4px;cursor:grab;touch-action:none;display:flex;align-items:center;justify-content:center;-webkit-user-select:none;user-select:none}
-.grab::after{content:"";width:40px;height:5px;border-radius:3px;background:var(--line)}
-#sheet{transition:transform .28s cubic-bezier(.2,.8,.2,1)}
+.fab{margin-left:auto;width:44px;height:44px;border-radius:10px;background:none;display:grid;place-items:center}
+.fab svg{width:20px;height:20px}
+.fab.on{background:var(--panel)}
+#sheet{position:fixed;left:0;right:0;bottom:0;z-index:600;background:var(--bg);border-radius:16px 16px 0 0;padding:8px 16px calc(env(safe-area-inset-bottom) + 16px);box-shadow:0 -1px 0 var(--line),0 -8px 24px #0004;max-width:640px;margin:0 auto;max-height:80vh;overflow-y:auto}
+.grab{height:28px;margin:-8px -16px 0;cursor:grab;touch-action:none;display:flex;align-items:center;justify-content:center;-webkit-user-select:none;user-select:none}
+.grab::after{content:"";width:40px;height:4px;border-radius:2px;background:var(--high)}
+#sheet{transition:transform .3s var(--ease)}
 #sheet.min{transform:translateY(calc(100% - var(--peek,30px) - env(safe-area-inset-bottom)));overflow:hidden}
-#peek{display:none;align-items:center;gap:10px;padding:2px 2px 12px;cursor:pointer}
+#peek{display:none;align-items:center;gap:12px;padding:0 0 12px;cursor:pointer}
 #sheet.min.has #peek{display:flex}
-#peek i{width:12px;height:12px;border-radius:50%;background:var(--b);flex:none}
-#peek .pn{flex:1;min-width:0;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#peek .ps{color:var(--mute);font-weight:600;white-space:nowrap}
+
+#peek .pn{flex:1;min-width:0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#peek .ps{color:var(--mute);font-size:14px;white-space:nowrap}
 .row{display:flex;gap:8px;align-items:center;justify-content:space-between}
-.seg{display:flex;background:var(--panel);border-radius:999px;padding:3px}
-.seg button{padding:0 14px;height:36px;border-radius:999px;background:transparent;color:var(--mute);font-weight:600;font-size:14px}
-.seg button.on{background:var(--ink);color:#fff}
-.lbl{display:block;color:var(--mute);font-size:12px;font-weight:500;margin-bottom:2px}
-.big{font:800 44px/1 Inter,sans-serif;letter-spacing:-1.5px}
-.big small{font:600 16px Inter,sans-serif;letter-spacing:0;color:var(--mute);margin-left:4px}
-.pace{display:flex;align-items:center;gap:6px;color:var(--mute);font-size:13px}
-.pace b{color:var(--ink);font:800 20px/1 Inter,sans-serif;min-width:48px;text-align:center}
-.pace button{width:36px;height:36px;border-radius:50%;background:var(--panel);font-size:20px;line-height:1;color:var(--ink)}
-input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:40px;background:transparent;margin:4px 0 2px}
-input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--acc) var(--p,30%),var(--line) var(--p,30%))}
-input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:var(--line)}
-input[type=range]::-moz-range-progress{height:6px;border-radius:3px;background:var(--acc)}
-input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;border-radius:50%;background:#fff;border:3px solid var(--acc);margin-top:-11px;box-shadow:0 1px 4px #0003}
-input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:#fff;border:3px solid var(--acc)}
-.ticks{display:flex;justify-content:space-between;color:var(--mute);font-size:12px;margin:-6px 4px 10px}
-.label{color:var(--mute);font-size:12px;font-weight:500;margin:2px 2px 6px}
-#dests{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin-bottom:12px;padding-bottom:2px}
+.seg{display:flex;background:var(--panel);border-radius:10px;padding:4px}
+.seg button{padding:0 16px;height:40px;border-radius:6px;background:transparent;color:var(--mute);font-weight:500;font-size:14px}
+.seg button.on{background:var(--high);color:var(--ink)}
+.lbl{display:block;color:var(--mute);font-size:14px;line-height:20px;margin-bottom:4px}
+.big{font:600 44px/44px Inter,sans-serif;letter-spacing:-.02em}
+.big small{font:400 16px Inter,sans-serif;letter-spacing:0;color:var(--mute);margin-left:4px}
+.pace{display:flex;align-items:center;gap:4px;color:var(--mute);font-size:14px}
+.pace b{color:var(--ink);font:600 20px/1 Inter,sans-serif;min-width:56px;text-align:left}
+#paceUnit{margin-right:4px}
+.pace button{width:44px;height:44px;border-radius:10px;background:var(--panel);font-size:20px;line-height:1;color:var(--ink)}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:40px;background:transparent;margin:8px 0 0}
+input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:linear-gradient(90deg,var(--metal) var(--p,30%),var(--high) var(--p,30%))}
+input[type=range]::-moz-range-track{height:4px;border-radius:2px;background:var(--high)}
+input[type=range]::-moz-range-progress{height:4px;border-radius:2px;background:var(--metal)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;border-radius:50%;background:var(--metal);border:4px solid var(--bg);box-shadow:0 0 0 1px var(--metal);margin-top:-12px}
+input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;background:var(--metal);border:4px solid var(--bg);box-shadow:0 0 0 1px var(--metal)}
+.ticks{display:flex;justify-content:space-between;color:var(--mute);font-size:12px;margin:-8px 0 16px}
+.label{color:var(--mute);font-size:14px;line-height:20px;margin:0 0 8px}
+#dests{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -16px 16px;padding:0 16px}
 #dests:empty{display:none}
-#dests button{flex:none;height:36px;padding:0 12px;border-radius:999px;background:#fff;border:1px solid var(--line);font-size:14px;font-weight:600;display:flex;align-items:center;gap:6px;max-width:230px}
+#dests button{flex:none;height:40px;padding:0 12px;border-radius:10px;background:var(--panel);font-size:14px;font-weight:500;display:flex;align-items:center;gap:8px;max-width:240px}
 #dests button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#dests button em{font-style:normal;color:var(--mute);font-size:12px;font-weight:500;flex:none}
-#dests button.on{background:var(--ink);border-color:var(--ink);color:#fff}
-#dests button.on em{color:#c9c9d2}
-#dests .k{flex:none;width:9px;height:9px;border-radius:50%;background:var(--park)}#dests .k.landmark{background:#e8a400;border-radius:2px;transform:rotate(45deg)}
+#dests button em{font-style:normal;color:var(--mute);font-size:12px;font-weight:400;flex:none}
+#dests button.on{background:var(--high)}
+#dests button.on em{color:var(--ink)}
+#dests .k{flex:none;width:8px;height:8px;border-radius:50%;background:#5fb583}#dests .k.landmark{background:#d3a83f;border-radius:2px;transform:rotate(45deg)}
 #dests button.done{opacity:.45;text-decoration:line-through}
-#go{width:100%;height:52px;border-radius:999px;background:var(--acc);color:#fff;font:700 17px/1 Inter,sans-serif}
-#go:active{background:var(--acc2)}
+#go{flex:1;height:48px;border-radius:10px;background:var(--metal);color:var(--on);font:600 16px/1 Inter,sans-serif}
+#go:active{background:var(--metal2)}
+#status:empty{display:none}
 #go:disabled{opacity:.6}
-#status{color:var(--mute);font-size:13px;min-height:20px;margin:8px 4px 0}
-#status.err{color:#c62828}
-#opts{display:flex;flex-direction:column;gap:10px;margin-top:12px}
+#status{color:var(--mute);font-size:14px;line-height:20px;min-height:20px;margin:12px 0 0}
+#status.err{color:#ff9a8f}
+#opts{display:flex;flex-direction:column;gap:8px;margin-top:16px}
 #opts:empty{display:none}
-.opt{display:flex;gap:12px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 14px;text-align:left;cursor:pointer}
-.opt.on{border:2px solid var(--ink);padding:11px 13px}
-.opt>i{flex:none;width:5px;border-radius:3px;background:var(--b2)}
-.opt.on>i{background:var(--b)}
-.opt>div{flex:1}
-.opt .ttl{display:flex;align-items:center;gap:8px;justify-content:space-between}
-.opt strong{font-weight:700;font-size:15px;line-height:1.25}
-.stats{display:flex;gap:0;margin-top:8px}
-.stats div{flex:1;padding-right:8px}
-.stats div+div{border-left:1px solid var(--line);padding-left:10px}
-.stats span{display:block;color:var(--mute);font-size:11px;font-weight:500}
-.stats b{display:block;font:800 21px/1.1 Inter,sans-serif;letter-spacing:-.5px}
-.stats b small{font-size:12px;font-weight:600;color:var(--mute);margin-left:2px;letter-spacing:0}
-.opt .sub{display:block;color:var(--mute);font-size:12px;margin-top:6px}
-.opt .been{flex:none;height:28px;padding:0 10px;border-radius:999px;background:var(--panel);font-size:12px;font-weight:600;color:var(--mute)}
-#acts{display:none;gap:8px;margin-top:10px;flex-wrap:wrap}
+.opt{border:1px solid var(--line);border-radius:12px;padding:12px;text-align:left;cursor:pointer}
+.opt.on{background:var(--panel);border-color:transparent}
+.opt .ttl{display:flex;align-items:center;gap:12px}
+.opt strong{flex:1;font-weight:600;font-size:16px;line-height:20px}
+.shape{flex:none;width:32px;height:32px;fill:none;stroke:#85888d;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+.opt.on .shape,#peek .shape{stroke:#6ea8ff}
+.shape circle{fill:var(--acc);stroke:none}
+.stats{display:flex;gap:24px;margin-top:8px}
+.stats span{display:block;color:var(--mute);font-size:12px;line-height:16px}
+.stats b{display:block;font:600 20px/24px Inter,sans-serif}
+.stats b small{font-size:12px;font-weight:400;color:var(--mute);margin-left:4px}
+.opt .sub{display:block;color:var(--mute);font-size:12px;line-height:16px;margin-top:4px}
+.opt .been{flex:none;height:32px;padding:0;background:none;font-size:12px;font-weight:500;color:var(--mute)}
+#acts{display:none;gap:8px;margin-top:16px;flex-wrap:wrap}
 #acts button#garmin{flex-basis:100%}
 #share{position:fixed;inset:0;z-index:950;background:#000a;display:grid;place-items:center;padding:16px}
 #share[hidden]{display:none}
-#share .card{background:#fff;border-radius:18px;padding:18px;width:min(380px,100%);text-align:center}
-#share h2{margin:0 0 4px;font:800 20px/1.2 Inter,sans-serif}
-#share p{margin:0 0 12px;color:var(--mute);font-size:14px}
-#qr{width:min(260px,70vw);margin:0 auto 12px}
+#share .card{background:var(--bg);border-radius:16px;padding:24px;width:min(380px,100%)}
+#share h2{margin:0 0 8px;font:600 20px/24px Inter,sans-serif}
+#share p{margin:0 0 16px;color:var(--mute);font-size:14px;line-height:20px}
+#qr{width:min(260px,70vw);margin:0 auto 16px;background:#fff;border-radius:10px;overflow:hidden}
+#qr p{margin:0;padding:16px;color:#333}
 #qr svg{width:100%;height:auto;display:block}
-#shareUrl{width:100%;font:13px Inter,sans-serif;padding:10px;border:1px solid var(--line);border-radius:10px;margin-bottom:10px}
+#shareUrl{width:100%;font:14px/20px Inter,sans-serif;color:var(--mute);background:var(--panel);padding:12px;border:0;border-radius:10px;margin-bottom:12px}
 #share .row2{display:flex;gap:8px;flex-wrap:wrap}
-#share .row2 button{flex:1;height:44px;border-radius:999px;border:1.5px solid var(--ink);background:#fff;font-weight:700;font-size:14px}
-#share .row2 button#copyUrl{background:var(--ink);color:#fff}
+#share .row2 button{flex:1;height:48px;border-radius:10px;background:var(--panel);font-weight:600;font-size:16px}
+#share .row2 button#copyUrl{background:var(--metal);color:var(--on)}
 #acts.show{display:flex}
-#acts button{flex:1;height:46px;border-radius:999px;background:#fff;border:1.5px solid var(--ink);font-weight:700;font-size:15px}
-#acts button#garmin{background:var(--ink);color:#fff}
-#help{display:none;background:var(--panel);border-radius:14px;padding:10px 12px;margin-top:10px;font-size:14px}
+#acts button{flex:1;height:48px;border-radius:10px;background:none;font-weight:500;font-size:16px;color:var(--mute)}
+#acts button#garmin{background:var(--panel);color:var(--ink);font-weight:600}
+#sheet.compact #acts button#garmin{background:var(--metal);color:var(--on)}
+#help{display:none;background:var(--panel);border-radius:12px;padding:16px;margin-top:16px;font-size:14px;line-height:20px}
 #help.show{display:block}
-#help ol{margin:6px 0 0;padding-left:20px}
+#help b{font-weight:600}
+#help ol{margin:8px 0 0;padding-left:20px}
 #help p{margin:0;color:var(--mute)}
 .me{width:18px;height:18px;border-radius:50%;background:#4285f4;border:3px solid #fff;box-shadow:0 0 0 6px #4285f444}
 .startpin{width:22px;height:22px;border-radius:50%;background:var(--acc);border:4px solid #fff;box-shadow:0 1px 6px #0007}
 .light{width:12px;height:12px;border-radius:50%;background:#e53935;border:2px solid #fff;box-shadow:0 1px 3px #0006}
 .parkpin{width:26px;height:26px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:var(--park);border:3px solid #fff;box-shadow:0 1px 6px #0007}
-.leaflet-tooltip.eta{background:#fff;color:var(--ink);border:0;border-radius:8px;padding:4px 8px;font:700 13px Inter,sans-serif;box-shadow:0 1px 4px #0005}
+.leaflet-tooltip.eta{background:var(--bg);color:var(--ink);border:0;border-radius:8px;padding:4px 8px;font:600 13px Inter,sans-serif;box-shadow:0 1px 4px #0005}
 .leaflet-tooltip.eta.main{background:var(--b);color:#fff}
 .leaflet-tooltip.eta::before{display:none}
-.leaflet-tooltip.parkname{background:var(--park);color:#fff;border:0;font:700 12px Inter,sans-serif;border-radius:6px}
+.leaflet-tooltip.parkname{background:var(--park);color:#fff;border:0;font:600 12px Inter,sans-serif;border-radius:6px}
 .leaflet-tooltip.parkname::before{border-top-color:var(--park)}
-#edit{display:none;flex:1;height:48px;border-radius:999px;background:#fff;border:1.5px solid var(--ink);font-weight:700;font-size:15px}
+#edit{display:none;flex:1;height:48px;border-radius:10px;background:var(--panel);font-weight:600;font-size:16px}
 .bar{display:flex;gap:8px}
 #sheet.compact .ctl,#sheet.compact .hint,#sheet.compact #status{display:none}
 #sheet.compact #edit{display:block}
-#sheet.compact #go{flex:1.4;height:48px}
-#sheet.compact #opts{flex-direction:row;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;padding-bottom:2px}
+#sheet.compact #go{background:var(--panel);color:var(--ink)}
+#sheet.compact #opts{flex-direction:row;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;margin:12px -16px 0;padding:0 16px;scroll-padding:0 16px}
+#sheet.compact #acts{margin-top:12px}
+#sheet.compact .bar button,#sheet.compact #acts button{height:44px}
+#sheet.compact #opts:empty{display:none}
 #sheet.compact .opt{flex:none;width:84%;scroll-snap-align:start}
-.hint{font-size:12px;color:var(--mute);margin-top:8px;text-align:center}
+.hint{font-size:14px;line-height:20px;color:var(--mute);margin-top:12px}
+button{transition:background-color .15s var(--ease),transform .15s var(--ease)}
+button:active{transform:scale(.98)}
+.seg button{white-space:nowrap}
+@media(max-width:360px){.seg button{padding:0 12px}.opt .ttl{gap:8px}.stats{gap:16px}}
+#v3d .maplibregl-ctrl-group{background:var(--bg)}
+#v3d .maplibregl-ctrl-group button+button{border-color:var(--line)}
+#v3d .maplibregl-ctrl-icon{filter:invert(1)}
+#v3d .maplibregl-ctrl-attrib{background:#242527cc;color:var(--mute)}
+#v3d .maplibregl-ctrl-attrib a{color:var(--ink)}
+#v3d .maplibregl-ctrl-attrib-button{filter:invert(1)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
 <div id="map" role="application" aria-label="Map"></div>
 
 <div class="top">
-  <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M7 22c0-8 5-14 12-14 5 0 7 3 7 7 0 6-6 10-12 10" fill="none" stroke="#f2541b" stroke-width="4" stroke-linecap="round"/><circle cx="7" cy="23" r="3.5" fill="#1f1f24"/></svg><span>Loop<b>Runner</b></span></div>
+  <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M7 22c0-8 5-14 12-14 5 0 7 3 7 7 0 6-6 10-12 10" fill="none" stroke="#ec6a3a" stroke-width="4" stroke-linecap="round"/><circle cx="7" cy="23" r="3.5" fill="#ecedee"/></svg><span>Loop Runner</span></div>
   <label class="sw first"><input type="checkbox" id="satSw" role="switch"><i></i>Satellite</label>
   <label class="sw" id="sw3d" hidden><input type="checkbox" id="d3Sw" role="switch"><i></i>3D</label>
   <button class="fab" id="locate" aria-label="Center on my location">
-    <svg viewBox="0 0 24 24" fill="none" stroke="#1f1f24" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
   </button>
 </div>
 
@@ -181,7 +198,7 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 
 <div id="share" hidden><div class="card" role="dialog" aria-labelledby="shareTitle">
   <h2 id="shareTitle">Send to your phone</h2>
-  <p>Point your phone's camera at this code and tap the link. The route opens there, ready for Send to Garmin.</p>
+  <p>Scan this with your phone's camera to open the route there</p>
   <div id="qr"></div>
   <input id="shareUrl" readonly aria-label="Route link">
   <div class="row2"><button id="copyUrl">Copy link</button><button id="nativeShare" hidden>Share…</button><button id="closeShare">Done</button></div>
@@ -189,7 +206,7 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 
 <section id="sheet">
   <div class="grab" id="grab" role="button" tabindex="0" aria-label="Drag to show more map or more options"></div>
-  <div id="peek" role="button" tabindex="0" aria-label="Show route options"><i></i><span class="pn"></span><span class="ps"></span></div>
+  <div id="peek" role="button" tabindex="0" aria-label="Show route options"><svg class="shape" viewBox="0 0 40 40" aria-hidden="true"></svg><span class="pn"></span><span class="ps"></span></div>
   <div class="ctl">
   <div class="row">
     <div class="seg" role="group" aria-label="Route type">
@@ -199,17 +216,17 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
       <button id="uMi" class="on">mi</button><button id="uKm">km</button>
     </div>
   </div>
-  <div class="row" style="margin-top:8px">
+  <div class="row" style="margin-top:16px;align-items:flex-start">
     <label for="dist"><span class="lbl">Distance</span><span class="big"><span id="dval">3</span><small id="unitLabel">miles</small></span></label>
-    <div aria-label="Your pace"><span class="lbl" style="text-align:right">Your pace</span><div class="pace">
-      <button id="paceDown" aria-label="Faster pace">−</button>
+    <div aria-label="Your pace"><span class="lbl">Your pace</span><div class="pace">
       <b id="paceVal">10:00</b><span id="paceUnit">/mi</span>
+      <button id="paceDown" aria-label="Faster pace">−</button>
       <button id="paceUp" aria-label="Slower pace">+</button>
     </div></div>
   </div>
   <input id="dist" type="range" min="1" max="20" step="0.25" value="3" aria-label="Distance">
   <div class="ticks"><span id="tMin">1</span><span id="tMid">10</span><span id="tMax">20</span></div>
-  <div class="label" id="destLabel">Run to:</div>
+  <div class="label" id="destLabel">Run to</div>
   <div id="dests" role="group" aria-label="Destination"></div>
   </div>
   <div class="bar"><button id="edit" type="button">Change run</button><button id="go">Generate routes</button></div>
@@ -221,14 +238,14 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
     <button id="phone">Send to phone</button>
   </div>
   <div id="help">
-    <p>Getting it onto your watch:</p>
+    <p>Getting it onto your watch</p>
     <ol>
       <li><b>Phone:</b> tap Send to Garmin and pick <b>Connect</b> in the share menu. If it isn't listed, tap GPX file, open the file from your Files app, and choose Garmin Connect.</li>
       <li><b>Computer:</b> connect.garmin.com → Training &amp; Planning → Courses → Import, pick the .gpx file, and save it as a running course.</li>
       <li>Open the course in Garmin Connect and tap <b>Send to Device</b>. On the watch: Run → Navigation → Courses.</li>
     </ol>
   </div>
-  <div class="hint" id="hint">Tip: long-press the map to start somewhere else.</div>
+  <div class="hint" id="hint">Long-press the map to start somewhere else</div>
 </section>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
@@ -289,8 +306,8 @@ map.on('contextmenu', e => {
   start = [e.latlng.lat, e.latlng.lng];
   customStart = true;
   startMarker.setLatLng(start).addTo(map);
-  setStatus('Start moved here. Tap Generate routes.');
-  $('hint').textContent = 'Tap the location button to start from where you are again.';
+  setStatus('Start moved here');
+  $('hint').textContent = 'Tap the location button to start from where you are';
   destChoice = 'auto';
   prefetch();
 });
@@ -354,7 +371,7 @@ function onPos(p) {
   if (first) {
     if (!routes.length) map.setView(me, 15);
     store.set('lastView', me);
-    if (!routes.length) setStatus('Ready. Pick a distance and tap Generate routes.');
+    if (!routes.length) setStatus('');
     prefetch();
   } else if (follow) map.panTo(me, { animate: true });
 }
@@ -371,7 +388,7 @@ $('locate').onclick = () => {
   $('locate').classList.add('on');
   if (customStart && me) {
     customStart = false; start = me; map.removeLayer(startMarker);
-    $('hint').textContent = 'Tip: long-press the map to start somewhere else.';
+    $('hint').textContent = 'Long-press the map to start somewhere else';
     destChoice = 'auto';
     prefetch();
   }
@@ -490,7 +507,7 @@ function loadArea(goal) {
     return area;
   }).catch(err => {
     console.warn('map data', err); areaPromise = null; areaBox = null;
-    $('destLabel').textContent = 'The free map data server is busy, so parks and landmarks aren\'t available right now. Routes still work.';
+    $('destLabel').textContent = 'Parks and landmarks are unavailable right now, routes still work';
     return null;
   });
   return areaPromise;
@@ -509,11 +526,11 @@ function renderDests() {
   const list = placesInReach();
   if (!area) {
     $('dests').innerHTML = '';
-    $('destLabel').textContent = start ? 'Looking for parks and landmarks nearby… (first time in an area takes about 40 seconds)' : '';
+    $('destLabel').textContent = start ? 'Finding parks and landmarks, about 40 seconds the first time' : '';
     return;
   }
   if (destChoice !== 'auto' && destChoice !== 'none' && !list.some(p => p.id === destChoice)) destChoice = 'auto';
-  $('destLabel').textContent = list.length ? 'Run to:' : 'No parks or landmarks in reach for this distance. Try a longer run.';
+  $('destLabel').textContent = list.length ? 'Run to' : 'No parks or landmarks in reach, try a longer run';
   if (!list.length) { $('dests').innerHTML = ''; return; }
   $('dests').innerHTML = `<button data-id="auto" class="${destChoice === 'auto' ? 'on' : ''}"><span>Best pick</span></button>` +
     list.map(p => `<button data-id="${esc(p.id)}" class="${destChoice === p.id ? 'on' : ''} ${been.has(p.id) ? 'done' : ''}"><i class="k ${p.kind}"></i><span>${esc(p.name)}</span><em>${fmt(p.d, 1)} ${unit}</em></button>`).join('') +
@@ -708,7 +725,7 @@ async function generate() {
   routes = []; routeLayer.clearLayers(); renderOpts(); $('help').classList.remove('show');
   const areaP = loadArea(goal);
   if (destChoice !== 'none' && !area && areaP) {
-    setStatus('Looking up parks and landmarks nearby…');
+    setStatus('Finding parks and landmarks…');
     await Promise.race([areaP, new Promise(r => setTimeout(r, 8000))]);
   }
   const plans = makePlans(goal, kind);
@@ -742,7 +759,7 @@ async function generate() {
   compact(true);
   drawRoutes(true);
   store.set('last', { start, routes: routes.map(r => ({ dist: r.dist, uniq: r.uniq, line: r.line, road: r.road, kind: r.kind, via: r.via, busy: r.busy, busyRef: r.busyRef, lights: r.lights, lightPts: r.lightPts, climb: r.climb })) });
-  setStatus(`${routes.length} routes ready. The blue one is the best match; tap a light-blue one to switch.`);
+  setStatus(`${routes.length} routes ready, best match in blue`);
 }
 $('go').onclick = generate;
 
@@ -776,6 +793,7 @@ function midPoint(line, f) {
   return line[0];
 }
 function drawRoutes(fit) {
+  renderOpts(); // first, so the fit below measures the panel with its cards
   routeLayer.clearLayers();
   routes.forEach((r, i) => {
     if (i === sel) return;
@@ -797,7 +815,6 @@ function drawRoutes(fit) {
     if (fit) map.fitBounds(L.featureGroup(routes.map(x => L.polyline(x.line))).getBounds(), { paddingTopLeft: [20, 80], paddingBottomRight: [20, Math.min($('sheet').offsetHeight, innerHeight * .55) + 20] });
   }
   if (start) startMarker.setLatLng(start).addTo(map);
-  renderOpts();
 }
 function addArrows(line) {
   let acc = 0, next = 400;
@@ -819,13 +836,14 @@ function updPeek() {
   const r = routes[sel], sh = $('sheet');
   sh.classList.toggle('has', !!r);
   if (!r) return;
-  document.querySelector('#peek .pn').textContent = r.via ? 'via ' + r.via.name : 'Neighborhood ' + (r.kind === 'oab' ? 'out & back' : 'loop');
+  document.querySelector('#peek .pn').textContent = title(r);
+  document.querySelector('#peek .shape').innerHTML = shape(r);
   document.querySelector('#peek .ps').textContent = fmt(r.dist) + ' ' + unit + ' · ' + clock(r.dist);
 }
 function setPeek() { // how much of the panel stays visible when tucked away
   const sh = $('sheet'), pk = $('peek');
   const was = sh.classList.contains('min'); sh.classList.add('min');
-  sh.style.setProperty('--peek', ($('grab').offsetHeight + (routes[sel] ? pk.offsetHeight : 0) + 4) + 'px');
+  sh.style.setProperty('--peek', ($('grab').offsetHeight + (routes[sel] ? pk.offsetHeight : 0)) + 'px');
   if (!was) sh.classList.remove('min');
 }
 $('peek').onclick = () => sheetUp();
@@ -882,12 +900,22 @@ function detail(r) {
   bits.push(r.kind === 'oab' ? 'out & back' : Math.round(r.uniq * 100) + '% loop');
   return bits.join(' · ');
 }
+// Small drawing of the route's real shape, north up, for the cards and the tucked-away panel.
+function shape(r) {
+  const k = Math.cos(rad(r.line[0][0])), xs = r.line.map(p => p[1] * k), ys = r.line.map(p => -p[0]);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const f = 32 / (Math.max(x1 - x0, y1 - y0) || 1);
+  const at = i => (20 + (xs[i] - (x0 + x1) / 2) * f).toFixed(1) + ' ' + (20 + (ys[i] - (y0 + y1) / 2) * f).toFixed(1);
+  const [cx, cy] = at(0).split(' ');
+  return `<path d="M${xs.map((_, i) => at(i)).join('L')}"/><circle cx="${cx}" cy="${cy}" r="3.5"/>`;
+}
+function title(r) { return r.via ? r.via.name : 'Neighborhood ' + (r.kind === 'oab' ? 'out & back' : 'loop'); }
 function renderOpts() {
-  $('opts').innerHTML = routes.map((r, i) => `<div class="opt ${i === sel ? 'on' : ''}" data-i="${i}" role="button" tabindex="0"><i></i><div>
-    <div class="ttl"><strong>${r.via ? 'via ' + esc(r.via.name) : 'Neighborhood ' + (r.kind === 'oab' ? 'out & back' : 'loop')}</strong>
+  $('opts').innerHTML = routes.map((r, i) => `<div class="opt ${i === sel ? 'on' : ''}" data-i="${i}" role="button" tabindex="0">
+    <div class="ttl"><svg class="shape" viewBox="0 0 40 40" aria-hidden="true">${shape(r)}</svg><strong>${esc(title(r))}</strong>
     ${r.via?.p ? `<button class="been" data-been="${esc(r.via.id)}">Been there</button>` : ''}</div>
     <div class="stats"><div><span>Distance</span><b>${fmt(r.dist)}<small>${unit}</small></b></div><div><span>Est. time</span><b>${clock(r.dist)}</b></div>${r.lights != null ? `<div><span>Stoplights</span><b>${r.lights}</b></div>` : ''}</div>
-    <span class="sub">${detail(r)}</span></div></div>`).join('');
+    <span class="sub">${detail(r)}</span></div>`).join('');
   $('acts').classList.toggle('show', routes.length > 0);
   updPeek();
   $('sw3d').hidden = !routes.length;
@@ -898,7 +926,7 @@ $('opts').onclick = e => {
     been.add(b.dataset.been); store.set('been', [...been]);
     if (destChoice === b.dataset.been) destChoice = 'auto';
     renderDests();
-    setStatus('Got it, skipping that place. Tap New routes for others.');
+    setStatus('Skipping that place next time');
     return;
   }
   const o = e.target.closest('.opt'); if (o) pick(+o.dataset.i);
@@ -960,7 +988,7 @@ async function open3d() {
     map3d.easeTo({ pitch: 62, bearing: -25, duration: 1200 });
     startPin.setLngLat(toLngLat(r.line[0]));
     if (r.via?.p) viaPin.setLngLat(toLngLat(r.via.p)).addTo(map3d); else viaPin.remove();
-    $('v3msg').textContent = 'Drag to move, two fingers to tilt and turn.';
+    $('v3msg').textContent = 'Drag to move, two fingers to tilt and turn';
   };
   if (map3d) { stopFly(); place(); return; }
   map3d = new gl.Map({
@@ -975,7 +1003,7 @@ async function open3d() {
       },
       layers: [
         { id: 'sat', type: 'raster', source: 'sat', layout: { visibility: base === 'sat' ? 'visible' : 'none' } },
-        { id: 'street', type: 'raster', source: 'street', layout: { visibility: base === 'sat' ? 'none' : 'visible' } },
+        { id: 'street', type: 'raster', source: 'street', layout: { visibility: base === 'sat' ? 'none' : 'visible' }, paint: { 'raster-brightness-min': 0.95, 'raster-brightness-max': 0.12, 'raster-saturation': -0.7 } },
         { id: 'casing', type: 'line', source: 'route', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#fff', 'line-width': 9 } },
         { id: 'line', type: 'line', source: 'route', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': MAIN, 'line-width': 5 } }
       ],
@@ -1119,15 +1147,15 @@ if (shared) {
   routes = [shared]; start = shared.line[0]; sel = 0; customStart = true;
   compact(true);
   drawRoutes(true);
-  setStatus('Route opened from your link.');
+  setStatus('Route opened from your link');
   $('go').textContent = 'New routes';
   store.set('last', { start, routes });
   history.replaceState(null, '', location.pathname); // clean address, route stays saved
 } else if (last?.routes?.length) {
   routes = last.routes.map(r => ({ kind: 'loop', ...r })); start = last.start; sel = 0;
-  drawRoutes(true);
-  setStatus('Showing your last routes. Tap New routes for fresh ones.');
   compact(true);
+  drawRoutes(true);
+  setStatus('Showing your last routes');
   prefetch();
   $('go').textContent = 'New routes';
 }
