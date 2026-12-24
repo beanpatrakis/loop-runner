@@ -12,7 +12,7 @@
 <script>
 // Self-update: phones (especially home-screen apps) keep an old copy around.
 // version.txt is bumped on every release; if it changed, load the new page.
-const BUILD = '1798003618';
+const BUILD = '1798072645';
 async function checkUpdate() {
   try {
     const v = (await (await fetch('version.txt?t=' + Date.now(), { cache: 'no-store' })).text()).trim();
@@ -27,8 +27,9 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) chec
 </script>
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Loop Runner">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23242527'/%3E%3Cpath d='M18 40c0-12 8-22 18-22 7 0 10 5 10 10 0 9-9 16-18 16' fill='none' stroke='%23ec6a3a' stroke-width='6' stroke-linecap='round'/%3E%3Ccircle cx='18' cy='42' r='5' fill='%23ecedee'/%3E%3C/svg%3E">
-<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%23242527'/%3E%3Cpath d='M18 40c0-12 8-22 18-22 7 0 10 5 10 10 0 9-9 16-18 16' fill='none' stroke='%23ec6a3a' stroke-width='6' stroke-linecap='round'/%3E%3Ccircle cx='18' cy='42' r='5' fill='%23ecedee'/%3E%3C/svg%3E">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" sizes="180x180" href="icon-180.png"><!-- iPhones ignore SVG here, it must be a PNG -->
+<link rel="manifest" href="manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
@@ -186,7 +187,7 @@ button:active{transform:scale(.98)}
 <div id="map" role="application" aria-label="Map"></div>
 
 <div class="top">
-  <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M7 22c0-8 5-14 12-14 5 0 7 3 7 7 0 6-6 10-12 10" fill="none" stroke="#ec6a3a" stroke-width="4" stroke-linecap="round"/><circle cx="7" cy="23" r="3.5" fill="#ecedee"/></svg><span>Loop Runner</span></div>
+  <div class="brand"><svg viewBox="96 96 320 320" aria-hidden="true"><path d="M152 362V262Q152 226 188 226H204Q240 226 240 190V174Q240 138 276 138H332Q368 138 368 174V326Q368 362 332 362Z" fill="none" stroke="#ec6a3a" stroke-width="42" stroke-linejoin="round"/><circle cx="152" cy="362" r="50" fill="#242527"/><circle cx="152" cy="362" r="34" fill="#ecedee"/></svg><span>Loop Runner</span></div>
   <label class="sw first"><input type="checkbox" id="satSw" role="switch"><i></i>Satellite</label>
   <label class="sw" id="sw3d" hidden><input type="checkbox" id="d3Sw" role="switch"><i></i>3D</label>
   <button class="fab" id="locate" aria-label="Center on my location">
